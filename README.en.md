@@ -4,25 +4,25 @@
 
 <img src="firmware/galaxy-os/assets/splash.png" alt="Galaxy OS splash screen" width="360">
 
-# Galaxy OS 1.0
+# Galaxy OS 1.1
 
 **The whole world of radio reception in a small device.**
 
 **Independent firmware developed from the ground up** for the ATS Mini V4 with ESP32-S3 and SI4732/4735.
 
-[![Version](https://img.shields.io/badge/Version-1.0-269C5B)](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.0)
+[![Version](https://img.shields.io/badge/Version-1.1-269C5B)](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1)
 [![Platform](https://img.shields.io/badge/Platform-ESP32--S3-202A44)](docs/HARDWARE_INVENTORY.md)
-[![Build](https://img.shields.io/badge/Build-169%20passed-269C5B)](https://github.com/firetvstick2k2-afk/Galaxy-OS/actions/runs/51497714318)
+[![CI](https://github.com/firetvstick2k2-afk/Galaxy-OS/actions/workflows/galaxy-os-first-compile.yml/badge.svg?branch=dev%2Ffirst-build-preparation)](https://github.com/firetvstick2k2-afk/Galaxy-OS/actions/workflows/galaxy-os-first-compile.yml)
 
 [**Firmware downloads**](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases) · [**Features**](#what-can-galaxy-os-do) · [**Development**](#behind-the-scenes) · [**Acknowledgements**](#acknowledgements)
 
-**Current development test build #226:** [Four language BINs DE · EN · IT · RU with checksums](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/galaxy-os-build-226). The official v1.0 remains separate; actual hardware tests are pending.
+**Galaxy OS 1.1:** [Four language BINs DE · EN · IT · RU and checksums](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1). Publication follows successful CI; [version 1.0](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.0) remains available.
 
 </div>
 
 ---
 
-> **Language editions (development):** German, English, Italian and Russian are available as separate BINs with identical functionality and the necessary fonts for each language. Build #203: all four compiled and SHA256-verified; 965 device and 416 web text keys checked. [Four language BINs and checksums](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/galaxy-os-build-203). Device testing remains pending; the official v1.0 image below is independent of this work. [Localization plan](docs/LOCALIZATION_PLAN.md).
+> **Language editions:** The four separate BINs offer identical functionality with the necessary fonts for each language. Select exactly one language. [Localization plan](docs/LOCALIZATION_PLAN.md).
 
 ## Welcome to Galaxy OS
 
@@ -128,7 +128,7 @@ Both FT8 variants offer an offline mode with signal-based synchronization. The F
 
 **PSK on the development branch:** PSK31 is integrated in [test build #207](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/galaxy-os-build-207) and passed CI including all four language BINs. The extension adds manual PSK31, PSK63 or PSK125 selection in Actions using the same exclusive 4 kHz receive service and existing GPIO11 audio input. The modes offer twelve, nine and nine USB activity/search frequencies respectively, audio preview after two seconds, tone selection (300–1700 Hz, 5 Hz steps), volume, clear text, reset and back. The separate Frequency collection categories launch the corresponding mode. Select a frequency and appropriate PSK tone; the first version requires a preamble. No WLAN/UTC synchronization, FEC/QPSK or simultaneous multi-channel reception. All three modes passed host checks and four firmware compilations in [#208](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/galaxy-os-build-208); only the separate SHA256 manifest upload failed. The four BIN digests are documented in the [decoder roadmap](docs/DECODER_ROADMAP.md). Real reception and stability tests on an unmodified ATS Mini V4 remain pending.
 
-**Galaxy OS is receive-only. It does not transmit amateur radio or other radio messages.** All experimental decoders listed above are integrated in development test build #226 and passed automated host checks and four ESP32 compilations. Actual V4 reception, storage and stability tests are pending; the official version 1.0 is unchanged. Decoder scanner and Detecting assistant are proposals only. [Decoder roadmap](docs/DECODER_ROADMAP.md) · [V4 test matrix](docs/V4_TESTPLAN.md).
+**Galaxy OS is receive-only. It does not transmit amateur radio or other radio messages.** All decoders listed above are included in the 1.1 source; #226 passed host checks and four ESP32 compilations. Andre reported stable decoder switching without resets on 26 December; real protocol reception and device tests for the newest changes remain pending. Decoder scanner and Detecting assistant are proposals only. [Decoder roadmap](docs/DECODER_ROADMAP.md) · [V4 test matrix](docs/V4_TESTPLAN.md).
 
 New modes have known HF presets in Actions and the frequency collection, including eleven JS8 USB dials (CB 24/25 included). Complete SSTV images can be saved on request directly under `/` as RGB565 BMP (Martin M1 163,906 B, Robot36 153,666 B), with DBFM reserve and read-back verification. WSPR type 1 needs accurate UTC, receives at most one candidate per 120 s slot and does not upload spots. Feld-Hell displays a double raster; FSK-Hell is unsupported. Olivia/Contestia currently 8/250. No hardware modification intended. [Package details](docs/DECODER_ROADMAP.md).
 
@@ -177,28 +177,28 @@ For more detail see the [architecture](docs/ARCHITECTURE.md), [layout documentat
 
 ## Download, hardware and release status
 
-**Galaxy OS 1.0 has been officially released.** The file `Galaxy-OS_v1.0.bin` is bit-for-bit identical to successful build #169 from 24 December 2026 and was published without recompilation as the regular [v1.0 release](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.0) on the verified Main revision. Firmware compilation, required menu/waterfall checks and FT8 test vectors have passed. FT4 diagnostics still have known failures; further real reception and hardware tests (especially the three waterfall CPU speeds) remain part of ongoing development.
+**Galaxy OS 1.1** extends the receive decoders, provides volume control in every decoder Actions menu and defaults Robo Rocky Waterfall to 80 MHz. The release uses only the four BINs from successful CI for the identical development commit, without recompilation. The ESP app descriptor reports “GALAXY OS 1.1” in DBFM and the web interface as well. The [historical 1.0 release](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.0) remains available.
 
-[![Download firmware](https://img.shields.io/badge/Download-Galaxy%20OS%20v1.0-1479D6?style=for-the-badge)](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/download/v1.0/Galaxy-OS_v1.0.bin)
+[![Download firmware](https://img.shields.io/badge/Download-Galaxy%20OS%20v1.1-1479D6?style=for-the-badge)](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1)
 
 | | |
 | --- | --- |
 | Reference device | ATS Mini V4, ESP32-S3 with OSPI PSRAM |
-| Current official image | `Galaxy-OS_v1.0.bin`, 2,514,352 bytes (app BIN) |
-| Build profile | OSPI-DE with 8 MB flash setting |
+| Current images | Four separate app BINs DE / EN / IT / RU; `SHA256SUMS.txt` |
+| Build profile | OSPI, identical 8 MB flash setting for all four languages |
 | Dual boot | Specifically for GNBD DBFM (DualBoot Firmware Manager), reference v4.2.2 (DES) |
 
 ### ⚠️ Installation with DBFM (DualBoot Firmware Manager)
 
-> **Important:** Galaxy OS v1.0 was optimized for the [GNBD DualBoot Firmware Manager (DBFM)](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot). The reference device is ATS Mini V4 with ESP32-S3 N16R8 (16 MB flash and 8 MB OPI PSRAM). Other flashing methods, bootloaders and hardware variants have not been sufficiently tested and are explicitly **without guarantee**.
+> **Important:** Galaxy OS v1.1 was optimized for the [GNBD DualBoot Firmware Manager (DBFM)](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot). The reference device is ATS Mini V4 with ESP32-S3 N16R8 (16 MB flash and 8 MB OPI PSRAM). Other flashing methods, bootloaders and hardware variants have not been sufficiently tested and are explicitly **without guarantee**.
 
-**Why partition size matters:** Galaxy OS has many additional features; at **2,514,352 bytes (approx. 2.51 MB / 2.40 MiB)** the file is larger than some standard firmware images. DBFM v4.2.2 (DES) app slots are **3.5 MiB (3,670,016 bytes)** each. Our release has been verified to fit that limit. A green build does not guarantee that the BIN fits other flashing methods with different or smaller slots. The 8 MB flash setting in the build profile is not the physical flash capacity or DBFM app slot size.
+**Why partition size matters:** Each 1.1 app image is checked against the **3.5 MiB (3,670,016 bytes)** limit before publication. The 8 MB flash setting in the build profile is not the physical flash capacity or DBFM app slot size. Other or smaller slots have not been sufficiently tested.
 
 **Recommended installation (DBFM already set up):**
 
 1. Check your device, PSRAM variant and installed DBFM version. If DBFM is not set up, first follow only the [official DBFM documentation](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot). The Galaxy OS BIN does not install the boot manager.
 2. Back up the entire flash and important settings. Keep a known working firmware slot untouched as a fallback.
-3. Download [Galaxy-OS_v1.0.bin](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/download/v1.0/Galaxy-OS_v1.0.bin). Open DBFM by holding the encoder during power-on. With DBFM v4.2.2 you can load the image via its OTA menu or its web interface on local Wi-Fi.
+3. Download **exactly one** language BIN from [release v1.1](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1) and verify its SHA256 checksum. Open DBFM by holding the encoder during power-on. With DBFM v4.2.2 you can load the image through its OTA menu or web interface on local Wi-Fi.
 4. Via the web interface, open **Firmware → Upload**, select the BIN and the intended free app slot (App0 or App1) or one you deliberately choose to overwrite. Check the displayed slot size and destination before starting.
 5. Wait until flashing has finished successfully, and do not power off during it. Boot Galaxy OS from the new slot. If it fails to boot, use the preserved working slot via DBFM.
 

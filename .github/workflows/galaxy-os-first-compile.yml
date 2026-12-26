@@ -322,8 +322,14 @@ jobs:
           python3 - <<'PY'
           import hashlib
           import os
+          import re
           from pathlib import Path
 
+          descriptor_source = Path("firmware/galaxy-os/galaxy_os_app_desc.cpp").read_text(encoding="utf-8")
+          match = re.search(r'kProjectVersion\s*=\s*"([^"]+)"', descriptor_source)
+          if not match:
+              raise SystemExit("ERROR: Galaxy OS source version not found.")
+          expected_version = match.group(1).encode("ascii")
           root = Path("release-artifacts")
           number = os.environ["GITHUB_RUN_NUMBER"]
           expected = [root / f"Galaxy-OS-{lang}-build-{number}.bin" for lang in ("DE", "EN", "IT", "RU")]
@@ -339,6 +345,8 @@ jobs:
                   raise SystemExit(f"ERROR: invalid or oversized app image {path}: {size} bytes")
               project = image[0x50:0x50 + 32].split(b"\0", 1)[0] if len(image) >= 0x70 else b""
               version = image[0x30:0x30 + 32].split(b"\0", 1)[0] if len(image) >= 0x50 else b""
+              if project != b"GALAXY OS" or version != expected_version:
+                  raise SystemExit(f"ERROR: unexpected app descriptor for {lang}: {project!r} {version!r}")
               atsm = image[288:292] == b"ATSM"
               digest = hashlib.sha256(image).hexdigest()
               hashes.add(digest)
@@ -377,7 +385,7 @@ jobs:
             Application images only, validated against the 3.5 MiB DBFM slot limit.
             SHA256SUMS.txt contains all four firmware digests.
             Not a merged/full-flash image. Physical receiver and reception tests remain pending.
-            This is a development pre-release, not a replacement of the official v1.0 release.
+            This is a development pre-release; official versioned releases are separate.
           files: |
             release-artifacts/*.bin
             release-artifacts/SHA256SUMS.txt
@@ -406,7 +414,7 @@ jobs:
             Application images only, validated against the 3.5 MiB DBFM slot limit.
             SHA256SUMS.txt contains all four firmware digests.
             Not a merged/full-flash image. Physical receiver and reception tests remain pending.
-            This is a development pre-release, not a replacement of the official v1.0 release.
+            This is a development pre-release; official versioned releases are separate.
           files: |
             release-artifacts/*.bin
             release-artifacts/SHA256SUMS.txt
