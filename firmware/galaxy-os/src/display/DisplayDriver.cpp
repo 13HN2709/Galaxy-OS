@@ -1,5 +1,6 @@
 #include "DisplayDriver.h"
 #include "GalaxyOsAboutImage.h"
+#include "GalaxyOsAboutText.h"
 #include <esp_app_desc.h>
 #include "../eibi/EiBiStatusPresentation.h"
 #include "QthPresentation.h"
@@ -209,39 +210,54 @@ void drawAtsAbout(Canvas& d, uint8_t page) {
   constexpr uint16_t cyan = 0x66BF, white = 0xFFFF, muted = 0xB63B, line = 0x24BC;
   constexpr int left = 12, textRight = 188;
   // Flash-only photo drawn into the existing canvas; no LittleFS access
-  // and no second persistent full-frame buffer.
-  // The checked-in stub (local compile without embed step) or decode failure
-  // deliberately leaves a legible dark background instead.
+  // and no second persistent full-frame buffer. All text is drawn separately.
   d.fillScreen(0x0005);
   if (GALAXY_OS_ABOUT_PNG_LEN != 0 &&
       !d.drawPng(GALAXY_OS_ABOUT_PNG, GALAXY_OS_ABOUT_PNG_LEN, 0, 0)) {
     d.fillScreen(0x0005);
   }
-  char title[48];
-  const auto* app = esp_app_get_description();
-  snprintf(title, sizeof(title), "GALAXY OS %.24s", app ? app->version : "");
-  drawFittedMenuText(d, title, left, 226, 8, white, &lgfx::fonts::Font4);
-  drawFittedMenuText(d, page == 0 ? GalaxyLocale::MenuText::AllBandReceiver : GalaxyLocale::MenuText::OpenSourceProject,
-    left, textRight, 36, cyan, &lgfx::fonts::Font2);
-  d.drawFastHLine(left, 51, 166, line);
-  drawFittedMenuText(d, page == 0 ? "1/2" : "2/2", 272, 308, 10, cyan, &lgfx::fonts::Font2, MenuTextAlign::Right);
+  using namespace GalaxyOsAboutText;
+  drawFittedMenuText(d, page == 0 ? "1/2" : "2/2", 272, 308, 7, cyan, &lgfx::fonts::Font2, MenuTextAlign::Right);
   if (page == 0) {
-    drawFittedMenuText(d, "ATS Mini V4 / ESP32-S3", left, textRight, 58, white, &lgfx::fonts::Font2);
-    char build[64];
-    snprintf(build, sizeof(build), "%s %s", GalaxyLocale::ProgramText::BuildLabel, __DATE__);
-    drawFittedMenuText(d, build, left, textRight, 78, muted, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, "Firetvstick2k2-afk", left, textRight, 98, white, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, "Robo-Rocky", left, textRight, 117, cyan, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, "github.com/firetvstick2k2-afk", left, textRight, 136, muted, &lgfx::fonts::Font0);
+    drawFittedMenuText(d, kTitle, left, 218, 9, white, &lgfx::fonts::Font4);
+    drawFittedMenuText(d, kReceiver, left, textRight, 40, cyan, &lgfx::fonts::Font2);
+    drawFittedMenuText(d, kHardware, left, textRight, 64, white, &lgfx::fonts::Font2);
+    char versionLine[64];
+    const auto* app = esp_app_get_description();
+    snprintf(versionLine, sizeof(versionLine), "Version %.24s - %s", app ? app->version : "", kReleaseDate);
+    drawFittedMenuText(d, versionLine, left, textRight, 88, muted, &lgfx::fonts::Font2);
+    d.drawFastHLine(left, 110, 166, line);
+    drawFittedMenuText(d, kRepoUrlFirst, left, textRight, 118, cyan, &lgfx::fonts::Font2);
+    drawFittedMenuText(d, kRepoUrlSecond, left, textRight, 135, cyan, &lgfx::fonts::Font0);
+    drawFittedMenuText(d, GalaxyLocale::MenuText::TurnPage, left, 113, 157, muted, &lgfx::fonts::Font0);
+    drawFittedMenuText(d, GalaxyLocale::MenuText::ClickReturn, 116, 222, 157, cyan, &lgfx::fonts::Font0, MenuTextAlign::Right);
   } else {
-    drawFittedMenuText(d, GalaxyLocale::ProgramText::OriginalCredit, left, textRight, 58, white, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, GalaxyLocale::ProgramText::TeamCredit, left, textRight, 77, muted, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, GalaxyLocale::MenuText::LibraryLabel, left, textRight, 96, white, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, "Phys1cs / TinyRadio", left, textRight, 115, muted, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, "Galaxy OS: Firetvstick2k2-afk", left, textRight, 135, cyan, &lgfx::fonts::Font0);
+    // Owner requested the acknowledgements in English, in every build.
+    drawFittedMenuText(d, kCreditsTitle, 10, 200, 5, white, &lgfx::fonts::Font2);
+    drawFittedMenuText(d, kThanksTitle, 10, 200, 22, cyan, &lgfx::fonts::Font0);
+    for (size_t row = 0; row < kCreditCount; ++row) {
+      drawFittedMenuText(d, kCredits[row], 10, 200, 32 + static_cast<int>(row)*8,
+        white, &lgfx::fonts::Font0);
+    }
+    drawFittedMenuText(d, kAiCredit, 10, 200, 32 + static_cast<int>(kCreditCount)*8, cyan, &lgfx::fonts::Font0);
+
+    // Standard QR v3/M, 29 x 29 modules, four-module white quiet zone.
+    // 3 pixels/module gives a 111 x 111 px code on this small LCD.
+    constexpr int qx=203, qy=38, scale=3, border=4;
+    constexpr int square=(kQrSize+2*border)*scale;
+    d.fillRect(qx,qy,square,square,0xFFFF);
+    for (uint8_t y=0;y<kQrSize;++y) {
+      uint8_t x=0;
+      while(x<kQrSize){
+        if(!(kQrRows[y]&(1UL<<x))){++x;continue;}
+        const uint8_t start=x;
+        while(x<kQrSize&&(kQrRows[y]&(1UL<<x)))++x;
+        d.fillRect(qx+(border+start)*scale,qy+(border+y)*scale,(x-start)*scale,scale,0x0000);
+      }
+    }
+    drawFittedMenuText(d,kQrLabel,qx,qx+square,152,white,&lgfx::fonts::Font0,MenuTextAlign::Center);
+    drawFittedMenuText(d,"TURN: PAGE | CLICK: BACK",10,200,161,muted,&lgfx::fonts::Font0);
   }
-  drawFittedMenuText(d, GalaxyLocale::MenuText::TurnPage, left, 113, 154, muted, &lgfx::fonts::Font0);
-  drawFittedMenuText(d, GalaxyLocale::MenuText::ClickReturn, 116, 222, 154, cyan, &lgfx::fonts::Font0, MenuTextAlign::Right);
 }
 template <typename Canvas>
 void drawAtsWifiInfo(Canvas& d, uint8_t wifiMode, bool connected, const char* ssid, const char* ip) {

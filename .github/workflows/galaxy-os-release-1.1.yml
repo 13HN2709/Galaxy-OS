@@ -106,7 +106,7 @@ jobs:
           - Extended receive decoders (JS8, PSK31/63/125, HF-APRS, SSTV, Olivia/Contestia, WSPR and Feld-Hell), plus existing modes.
           - Volume controls in every decoder Actions menu, including NAVTEX and WEFAX.
           - Robo Rocky Waterfall default 80 MHz; the 80/160/240 MHz quick-menu option remains.
-          - Redesigned two-page About display with a blue satellite dish photo and localized live text.
+          - Redesigned two-page About display: blue satellite dish, editable live text, dynamic firmware version, English acknowledgements and scannable GitHub account QR code.
           - ESP app descriptor: GALAXY OS, 1.1 (also displayed by DBFM and the device web interface).
           - The owner confirmed stable decoder switching on ATS Mini V4 without resets. Actual reception and tests of the latest controls remain open.
 

@@ -51,7 +51,7 @@ Galaxy OS unisce quindi una base di sistema sviluppata in proprio al prezioso la
 - **Dual RX:** monitoraggio alternato di due frequenze nello stesso modo di ricezione. ATS Mini usa un solo tuner, non due ricevitori simultanei.
 - **RDS:** nome stazione, radiotesto, informazioni sul programma, PI e ora RDS quando forniti dall'emittente. Nei layout compatibili si possono mostrare anche i loghi disponibili.
 
-**Info su Galaxy OS:** Nuova schermata Info a due pagine in stile Rocky, con foto scura di una parabola a destra e testo leggibile a sinistra con versione effettiva, build, hardware e ringraziamenti. L'immagine compatta è incorporata nell'app, non in LittleFS.
+**Info su Galaxy OS:** Schermata Info a due pagine in stile Rocky con foto scura di una parabola. Pagina 1: versione effettiva, data di rilascio, ATS Mini - ESP32-S3 e indirizzo completo del repository. Pagina 2: ringraziamenti in inglese e codice QR del profilo GitHub. Testi, data e QR sono disegnati separatamente dalla foto incorporata; nessun accesso a LittleFS.
 
 ### 🌊 Robo Rocky Waterfall
 
