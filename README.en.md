@@ -51,6 +51,8 @@ Galaxy OS combines its own system foundation with the valuable work and ideas of
 - **Dual RX:** alternate monitoring of two frequencies in the same reception mode. The ATS Mini uses a single tuner, not two simultaneous receivers.
 - **RDS:** station name, radio text, programme information, PI and RDS time where supplied by the station. Supported layouts can also show available station logos.
 
+**About Galaxy OS:** Redesigned two-page Rocky-style About view with a dark radio-dish photo and readable text on the left showing the actual firmware version, build, hardware and credits. The compact image is embedded in the app, not stored in LittleFS.
+
 ### 🌊 Robo Rocky Waterfall
 
 A special highlight developed for Galaxy OS itself, the **Robo Rocky Waterfall** layout combines a large frequency display, FM station name and a smooth audio waterfall.

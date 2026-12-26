@@ -1,4 +1,6 @@
 #include "DisplayDriver.h"
+#include "GalaxyOsAboutImage.h"
+#include <esp_app_desc.h>
 #include "../eibi/EiBiStatusPresentation.h"
 #include "QthPresentation.h"
 #include "../network/BleAdhocUi.h"
@@ -204,43 +206,42 @@ void drawAtsPopupHeader(Canvas& d, const char* section, const char* label) {
 }
 template <typename Canvas>
 void drawAtsAbout(Canvas& d, uint8_t page) {
-  const uint16_t blue = 0x001F, cyan = 0x07FF, white = 0xFFFF, muted = 0xBDF7;
-  d.fillScreen(0x0000);
-  d.drawRoundRect(3, 3, 314, 164, 6, blue);
-  d.drawRoundRect(5, 5, 310, 160, 5, cyan);
-  drawFittedMenuText(d, GalaxyLocale::MenuText::AboutReceiver, 12, 308, 8, white, &lgfx::fonts::Font2);
-  drawFittedMenuText(d, page == 0 ? GalaxyLocale::MenuText::AllBandReceiver : GalaxyLocale::MenuText::OpenSourceProject,
-    12, 268, 29, cyan, &lgfx::fonts::Font2);
-  d.drawFastHLine(12, 47, 296, blue);
-  d.drawCircle(277, 111, 27, blue);
-  d.drawCircle(277, 111, 25, cyan);
-  d.drawFastHLine(252, 111, 50, 0x039F);
-  d.drawFastHLine(257, 102, 40, 0x039F);
-  d.drawFastHLine(257, 120, 40, 0x039F);
-  d.drawLine(277, 63, 267, 91, white);
-  d.drawLine(277, 63, 287, 91, white);
-  d.drawFastHLine(270, 83, 14, cyan);
-  d.drawFastHLine(273, 75, 8, cyan);
-  if (page == 0) {
-    drawFittedMenuText(d, GalaxyLocale::ProgramText::FirmwareLabel, 13, 84, 56, muted, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, GalaxyLocale::MenuText::Development, 87, 247, 56, cyan, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, GalaxyLocale::ProgramText::BuildLabel, 13, 84, 76, muted, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, __DATE__, 87, 247, 76, cyan, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, GalaxyLocale::MenuText::DeviceLabel, 13, 84, 96, muted, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, GalaxyLocale::MenuText::DeviceReceiver, 87, 247, 96, cyan, &lgfx::fonts::Font2);
-    d.drawRoundRect(12, 121, 235, 28, 4, blue);
-    drawFittedMenuText(d, "github.com/firetvstick2k2-afk", 20, 244, 129, cyan, &lgfx::fonts::Font2);
-  } else {
-    drawFittedMenuText(d, GalaxyLocale::ProgramText::OriginalCredit, 13, 247, 55, muted, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, GalaxyLocale::ProgramText::TeamCredit, 13, 247, 75, muted, &lgfx::fonts::Font2);
-    drawFittedMenuText(d, GalaxyLocale::MenuText::LibraryLabel, 13, 247, 95, muted, &lgfx::fonts::Font2);
-    d.drawFastHLine(12, 119, 235, blue);
-    drawFittedMenuText(d, "Galaxy OS: Firetvstick2k2-afk", 13, 247, 128, cyan, &lgfx::fonts::Font2);
+  constexpr uint16_t cyan = 0x66BF, white = 0xFFFF, muted = 0xB63B, line = 0x24BC;
+  constexpr int left = 12, textRight = 188;
+  // Flash-only photo drawn into the existing canvas; no LittleFS access
+  // and no second persistent full-frame buffer.
+  // The checked-in stub (local compile without embed step) or decode failure
+  // deliberately leaves a legible dark background instead.
+  d.fillScreen(0x0005);
+  if (GALAXY_OS_ABOUT_PNG_LEN != 0 &&
+      !d.drawPng(GALAXY_OS_ABOUT_PNG, GALAXY_OS_ABOUT_PNG_LEN, 0, 0)) {
+    d.fillScreen(0x0005);
   }
-  drawFittedMenuText(d, page == 0 ? GalaxyLocale::MenuText::TurnNextPage : GalaxyLocale::MenuText::TurnPrevPage,
-    12, 220, 151, muted, &lgfx::fonts::Font0);
-  drawFittedMenuText(d, GalaxyLocale::MenuText::ClickReturn, 220, 307, 151, cyan, &lgfx::fonts::Font0, MenuTextAlign::Right);
-  drawFittedMenuText(d, page == 0 ? "1/2" : "2/2", 272, 307, 29, cyan, &lgfx::fonts::Font2, MenuTextAlign::Right);
+  char title[48];
+  const auto* app = esp_app_get_description();
+  snprintf(title, sizeof(title), "GALAXY OS %.24s", app ? app->version : "");
+  drawFittedMenuText(d, title, left, 226, 8, white, &lgfx::fonts::Font4);
+  drawFittedMenuText(d, page == 0 ? GalaxyLocale::MenuText::AllBandReceiver : GalaxyLocale::MenuText::OpenSourceProject,
+    left, textRight, 36, cyan, &lgfx::fonts::Font2);
+  d.drawFastHLine(left, 51, 166, line);
+  drawFittedMenuText(d, page == 0 ? "1/2" : "2/2", 272, 308, 10, cyan, &lgfx::fonts::Font2, MenuTextAlign::Right);
+  if (page == 0) {
+    drawFittedMenuText(d, "ATS Mini V4 / ESP32-S3", left, textRight, 58, white, &lgfx::fonts::Font2);
+    char build[64];
+    snprintf(build, sizeof(build), "%s %s", GalaxyLocale::ProgramText::BuildLabel, __DATE__);
+    drawFittedMenuText(d, build, left, textRight, 78, muted, &lgfx::fonts::Font2);
+    drawFittedMenuText(d, "Firetvstick2k2-afk", left, textRight, 98, white, &lgfx::fonts::Font2);
+    drawFittedMenuText(d, "Robo-Rocky", left, textRight, 117, cyan, &lgfx::fonts::Font2);
+    drawFittedMenuText(d, "github.com/firetvstick2k2-afk", left, textRight, 136, muted, &lgfx::fonts::Font0);
+  } else {
+    drawFittedMenuText(d, GalaxyLocale::ProgramText::OriginalCredit, left, textRight, 58, white, &lgfx::fonts::Font2);
+    drawFittedMenuText(d, GalaxyLocale::ProgramText::TeamCredit, left, textRight, 77, muted, &lgfx::fonts::Font2);
+    drawFittedMenuText(d, GalaxyLocale::MenuText::LibraryLabel, left, textRight, 96, white, &lgfx::fonts::Font2);
+    drawFittedMenuText(d, "Phys1cs / TinyRadio", left, textRight, 115, muted, &lgfx::fonts::Font2);
+    drawFittedMenuText(d, "Galaxy OS: Firetvstick2k2-afk", left, textRight, 135, cyan, &lgfx::fonts::Font0);
+  }
+  drawFittedMenuText(d, GalaxyLocale::MenuText::TurnPage, left, 113, 154, muted, &lgfx::fonts::Font0);
+  drawFittedMenuText(d, GalaxyLocale::MenuText::ClickReturn, 116, 222, 154, cyan, &lgfx::fonts::Font0, MenuTextAlign::Right);
 }
 template <typename Canvas>
 void drawAtsWifiInfo(Canvas& d, uint8_t wifiMode, bool connected, const char* ssid, const char* ip) {
@@ -1926,6 +1927,9 @@ void DisplayDriver::render(const RadioSnapshot& s,bool radioReady,bool wifiConne
   // Changes are composed as one frame; direct-render fallback only updates the
   // panel if it is already visible, then redraws the radio once on closing.
   if(overlayPage && !overlayChanged && !menuStateChanged && !overlayValueChanged && !wifiNoticeChanged)return;
+  // The About pages are static. Only decode the flash photo when entering,
+  // changing page, or repainting after a menu/overlay change.
+  if(menuOpen&&menuPage==MiniOsMenu::kAboutPage&&!menuStateChanged&&!overlayChanged&&!wifiNoticeChanged)return;
   if(!returningToRadio && !overlayChanged && !overlayValueChanged && !wifiNoticeChanged && s.generation==lastGeneration_ && now-lastDrawMs_<redrawInterval && !menuStateChanged)return;
   if(fastLiveLayout&&!menuOpen&&!overlayPage&&!menuStateChanged&&!returningToRadio&&now-lastDrawMs_<(useSprite_?(layoutState&&layoutState->fastTuneActive?60UL:40UL):80UL))return;
   if(menuOpen&&menuPage==WefaxSession::kPage&&wefaxView&&!menuStateChanged&&now-lastDrawMs_<150)return;

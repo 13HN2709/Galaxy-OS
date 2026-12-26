@@ -13,3 +13,12 @@
 
 ## Schutzumfang
 Firmware-Partitionierung, Boot- und Recovery-Code, Decoder-DSP/FEC/Sampling, Audio-Capture und sonstige CPU-Profile unverändert. Das Release ist App-Image-only; der Nutzer wählt genau eine Sprache und bewahrt einen bekannten funktionierenden DBFM-Slot. 
+
+## Ergänzung About (27.12.2026)
+- [x] Andre wünscht ein Hintergrundfoto mit Satellitenschüssel rechts und freiem Textbereich links, ausdrücklich noch vor der offiziellen 1.1. Die vorherige Release-Überwachung #228 wurde angehalten; Main blieb gesichert und unverändert. #228 ist nicht der endgültige Release-Kandidat.
+- [x] Eigenes per Bildgenerierung gestaltetes dunkles Blau-/Radioastronomie-Motiv, 320×170 RGB-PNG im Asset `firmware/galaxy-os/assets/about.png`, 50.606 Byte, SHA256 971a24c4fd090e08b321f8581c4d713f2aff975990d7159cf87177b082c204ff. Kein fremdes Logo oder eingebrannter Text; Foto rechts, Schrift links. Verkleinerte Display-Vorschau in Chat übergeben. 
+- [x] Über-Ansicht nutzt weiterhin zwei Seiten (Drehen, Klick zurück). Tatsächliche Version dynamisch aus ESP-App-Deskriptor, Hardware/Build, Entwicklername und Robo-Rocky, GitHub und bestehende Danksagungen/PU2CLR, zusätzlich Layoutcredits Phys1cs/TinyRadio auf zweiter Seite. Sprachtexte direkt gezeichnet, DE-Begriffe im About präzisiert. Leserlichkeit/Fit und statische Bildausrichtung. PNG nur bei Menü-/Seitenwechsel in vorhandene Canvas zeichnen; keine zweite permanente Bildfläche, keine LittleFS-Nutzung. Bei fehlendem eingebettetem PNG oder Fehler dunkler Textfallback.
+- [x] Bestehenden Bild-Einbettungsweg für Boot-PNG unverändert im Ergebnis erhalten, zusätzlich 320×170 About-PNG geprüft und maximal 64 KiB begrenzt; alle vier Sprachen nutzen dasselbe Motiv. Vier READMEs und Release-Notizen ergänzt. Nur Präsentation/CI-Asset erweitert, keine Decoderkerne, Audio, Bootlogo, Recovery oder Partitionstabellen geändert.
+- [ ] Neuer automatischer Dev-Run mit About in allen vier BINs; vor Main-Refwechsel vollständige CI/Descriptor/Slotgröße/Digests prüfen. Danach unverändert derselbe freigegebene Release-Promotionsweg. Gerätetest beider Seiten, Text/Fit in allen Sprachen und statischer Reload offen.
+
+- [x] #228 CI 52022717846 am 27.12. 00:25 vollständig erfolgreich; Descriptor 1.1 in allen vier BINs, Größen DE 2686608 / EN 2666704 / IT 2686432 / RU 2709168 Byte; fünf Release-Assets und SHA256-Logwerte verifiziert. #228 bleibt Entwicklungs-Baseline, **nicht** der offizielle Release nach About-Ergänzung.
