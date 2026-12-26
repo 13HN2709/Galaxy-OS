@@ -5,13 +5,13 @@
 #include "../../radio/DecoderFrequencyList.h"
 
 namespace WefaxSession {
-constexpr uint8_t kPage=84,kActionCount=7;
+constexpr uint8_t kPage=84,kActionCount=8;
 constexpr uint16_t kImageWidth=280,kImageHeight=104;
 enum class Stage:uint8_t{Idle,Starting,Active,Closing,Error};
 struct View {
   Stage stage=Stage::Idle;
   bool actions=false,editing=false,presets=false,busy=false,previewed=false;
-  uint8_t action=0,preset=0;
+  uint8_t action=0,preset=0,volume=0;
   uint32_t frequency=0,viewOffset=0;
   int bfo=0;
   WefaxStatus status{};
@@ -32,14 +32,14 @@ public:
   bool active()const{return stage_!=Stage::Idle;}
   bool begin(RadioCore& radio,uint32_t now,int8_t initial=-1){
     if(active()||!radio.captureAudioOutputState(sessionAudio_))return false;
-    audioSaved_=true;stage_=Stage::Starting;startAt_=now;initial_=initial;error_="";
+    audioSaved_=true;volumeBefore_=radio.volume();volumeChanged_=false;stage_=Stage::Starting;startAt_=now;initial_=initial;error_="";
     actions_=editing_=presets_=previewValid_=previewActive_=previewPending_=closing_=false;
     action_=preset_=0;kind_=ApplyKind::None;viewOffset_=0;return true;
   }
   View view(const RadioCore& radio,WefaxService& service){
     View v;v.stage=stage_;v.actions=actions_;v.editing=editing_;v.presets=presets_;
     v.busy=kind_!=ApplyKind::None||previewPending_;v.previewed=previewActive_;
-    v.action=action_;v.preset=preset_;v.frequency=radio.snapshot().frequencyKHz;v.bfo=radio.bfoOffsetHz();
+    v.action=action_;v.preset=preset_;v.volume=radio.volume();v.frequency=radio.snapshot().frequencyKHz;v.bfo=radio.bfoOffsetHz();
     v.status=service.status();v.service=&service;v.error=error_;
     const uint32_t available=v.status.totalRows-v.status.oldestRow;
     const uint32_t maxOffset=available>kImageHeight?available-kImageHeight:0;
@@ -83,6 +83,8 @@ public:
       if(previewValid_){startRestore(radio);return false;}
       if(!service.retire())return false;
       if(!service.saveSlant())BootDiagnostics::write("[WEFAX] slant save failed");
+      if(volumeChanged_&&!radio.setVolume(volumeBefore_)){fail("VOLUME RESTORE FAILED");return false;}
+      volumeChanged_=false;
       if(audioSaved_&&!radio.restoreAudioOutputState(sessionAudio_)){fail("AUDIO RESTORE FAILED");return false;}
       audioSaved_=false;stage_=Stage::Idle;return true;
     }
@@ -102,7 +104,11 @@ public:
       preset_=wrap(preset_,delta>0?1:-1,presetCount()+1);
       previewPending_=preset_<presetCount();previewAt_=now;return;
     }
-    if(editing_){service.setSlantPpm(service.slantPpm()+(delta>0?25:-25));return;}
+    if(editing_){
+      if(action_==4)service.setSlantPpm(service.slantPpm()+(delta>0?25:-25));
+      else if(action_==5){const int next=constrain(static_cast<int>(radio.volume())+delta,0,63);if(radio.setVolume(next))volumeChanged_=true;}
+      return;
+    }
     action_=wrap(action_,delta>0?1:-1,kActionCount);
   }
   void click(RadioCore& radio,WefaxService& service,uint32_t now){
@@ -115,7 +121,7 @@ public:
       if(previewActive_&&appliedPreset_==preset_){finishTune(radio,service,true);return;}
       applyPreset(radio,service,true);return;
     }
-    if(editing_){editing_=false;if(!service.saveSlant())error_="SLANT SAVE FAILED";return;}
+    if(editing_){editing_=false;if(action_==4&&!service.saveSlant())error_="SLANT SAVE FAILED";return;}
     switch(action_){
       case 0:
         if(!capturePreview(radio)){error_="RADIO STATE UNAVAILABLE";return;}
@@ -123,17 +129,17 @@ public:
       case 1:service.start();actions_=false;break;
       case 2:service.stop();actions_=false;break;
       case 3:service.clear();viewOffset_=0;actions_=false;break;
-      case 4:editing_=true;break;
-      case 5:actions_=false;break;
-      case 6:close(radio,service);break;
+      case 4:case 5:editing_=true;break;
+      case 6:actions_=false;break;
+      case 7:close(radio,service);break;
     }
   }
 private:
   enum class ApplyKind:uint8_t{None,Preview,Commit,Restore};
   Stage stage_=Stage::Idle;ApplyKind kind_=ApplyKind::None;
-  bool actions_=false,editing_=false,presets_=false,closing_=false,audioSaved_=false;
+  bool actions_=false,editing_=false,presets_=false,closing_=false,audioSaved_=false,volumeChanged_=false;
   bool previewValid_=false,previewActive_=false,previewPending_=false;
-  uint8_t action_=0,preset_=0,appliedPreset_=0;int8_t initial_=-1;
+  uint8_t action_=0,preset_=0,appliedPreset_=0,volumeBefore_=0;int8_t initial_=-1;
   uint32_t startAt_=0,previewAt_=0,viewOffset_=0;
   const char* error_="";
   ManualTuning::State original_{};

@@ -59,7 +59,7 @@ The waterfall visualizes real frequency components of the received audio as colo
 
 - 512-point FFT (spectrum analysis) with 256 measurement columns across 0–2 kHz audio.
 - Immediate frequency changes via the encoder while the display is running.
-- Dedicated quick menu option for **80, 160 or 240 MHz** CPU speed. The choice is saved and applies only to this layout.
+- Dedicated quick menu option for **80, 160 or 240 MHz** CPU speed (default: **80 MHz**). An explicitly saved choice is retained and applies only to this layout.
 - Actual measured line rate, rather than a fixed speed label.
 
 Device testing achieved approximately 23–24 lines per second at 160 MHz and 31–32 at 240 MHz. The rate depends on system load; the audio sampling rate remains unchanged.
@@ -95,6 +95,8 @@ Eleven selectable colour themes provide further customization. Phys1cs retains i
 An RF spectrum measures radio frequencies sequentially. Robo Rocky Waterfall instead analyses audio from the currently tuned station. Both functions complement each other.
 
 ### 🔤 Digital decoders
+
+**Decoder controls:** The Actions menus of all integrated decoders provide volume control. NAVTEX and WEFAX now include it; they start at the stored radio volume and restore that volume on exit.
 
 Many interesting radio signals consist not of spoken words but tones carrying messages, callsigns or images. Galaxy OS can decode these signals directly on the device.
 

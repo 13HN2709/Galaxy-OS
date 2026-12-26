@@ -4,12 +4,12 @@
 #include "../../radio/DecoderFrequencyList.h"
 
 namespace NavtexSession {
-constexpr uint8_t kPage=83,kActionCount=5;
+constexpr uint8_t kPage=83,kActionCount=6;
 enum class Stage:uint8_t{Idle,Starting,Active,Closing,Error};
 struct View {
   Stage stage=Stage::Idle;
-  bool actions=false,presets=false,signal=false,synced=false,busy=false,mf=false,previewed=false;
-  uint8_t action=0,preset=0;
+  bool actions=false,editing=false,presets=false,signal=false,synced=false,busy=false,mf=false,previewed=false;
+  uint8_t action=0,preset=0,volume=0;
   uint32_t frequency=0;
   navtex::Header header{};
   const char* text="";
@@ -29,15 +29,15 @@ public:
   bool active()const{return stage_!=Stage::Idle;}
   bool begin(RadioCore& radio,uint32_t now,int8_t initial=-1){
     if(active()||!ManualTuning::captureState(radio,lastNormal_))return false;
-    sessionAudio_=lastNormal_.audio;audioSaved_=true;mf_=false;exitMfPending_=false;
+    sessionAudio_=lastNormal_.audio;audioSaved_=true;volumeBefore_=radio.volume();volumeChanged_=false;mf_=false;exitMfPending_=false;
     stage_=Stage::Starting;startAt_=now;initial_=initial;error_="";
-    actions_=presets_=previewValid_=previewActive_=previewPending_=closing_=false;
+    actions_=editing_=presets_=previewValid_=previewActive_=previewPending_=closing_=false;
     action_=preset_=0;kind_=ApplyKind::None;return true;
   }
   View view(const RadioCore& radio,const NavtexService& service)const{
-    View v;v.stage=stage_;v.actions=actions_;v.presets=presets_;v.signal=service.signal();v.synced=service.synced();
+    View v;v.stage=stage_;v.actions=actions_;v.editing=editing_;v.presets=presets_;v.signal=service.signal();v.synced=service.synced();
     v.busy=kind_!=ApplyKind::None||previewPending_;v.mf=mf_;v.previewed=previewActive_;v.action=action_;v.preset=preset_;
-    v.frequency=radio.snapshot().frequencyKHz;v.header=service.header();v.text=service.text();v.error=error_;
+    v.frequency=radio.snapshot().frequencyKHz;v.volume=radio.volume();v.header=service.header();v.text=service.text();v.error=error_;
     return v;
   }
   void close(RadioCore& radio,NavtexService& service){
@@ -92,6 +92,8 @@ public:
         apply_.begin(lastNormal_.slot,lastNormal_.bfo,lastNormal_.ssbBandwidth,lastNormal_.patch,true);
         kind_=ApplyKind::ExitMf;return false;
       }
+      if(volumeChanged_&&!radio.setVolume(volumeBefore_)){fail("VOLUME RESTORE FAILED");return false;}
+      volumeChanged_=false;
       if(audioSaved_&&!radio.restoreAudioOutputState(sessionAudio_)){fail("AUDIO RESTORE FAILED");return false;}
       audioSaved_=false;stage_=Stage::Idle;return true;
     }
@@ -105,6 +107,7 @@ public:
       preset_=wrap(preset_,delta>0?1:-1,presetCount()+1);
       previewPending_=preset_<presetCount();previewAt_=now;return;
     }
+    if(editing_){const int next=constrain(static_cast<int>(radio.volume())+delta,0,63);if(radio.setVolume(next))volumeChanged_=true;return;}
     action_=wrap(action_,delta,kActionCount);
   }
   void click(RadioCore& radio,NavtexService& service,uint32_t now){
@@ -117,22 +120,24 @@ public:
       if(previewActive_&&appliedPreset_==preset_){finishTune(radio,service,true);return;}
       applyPreset(radio,service,true);return;
     }
+    if(editing_){editing_=false;return;}
     switch(action_){
       case 0:
         if(!capturePreview(radio)){error_="RADIO STATE UNAVAILABLE";return;}
         presets_=true;preset_=0;previewPending_=true;previewAt_=now;break;
-      case 1:service.clearText();break;
-      case 2:service.resetDecoder();break;
-      case 3:actions_=false;break;
-      case 4:close(radio,service);break;
+      case 1:editing_=true;break;
+      case 2:service.clearText();break;
+      case 3:service.resetDecoder();break;
+      case 4:actions_=false;break;
+      case 5:close(radio,service);break;
     }
   }
 private:
   enum class ApplyKind:uint8_t{None,Preview,Commit,Restore,ExitMf};
   Stage stage_=Stage::Idle;ApplyKind kind_=ApplyKind::None;
-  bool actions_=false,presets_=false,closing_=false,mf_=false,audioSaved_=false,exitMfPending_=false;
+  bool actions_=false,editing_=false,presets_=false,closing_=false,mf_=false,audioSaved_=false,exitMfPending_=false,volumeChanged_=false;
   bool previewValid_=false,previewActive_=false,previewPending_=false,previewWasMf_=false;
-  uint8_t action_=0,preset_=0,appliedPreset_=0;int8_t initial_=-1;
+  uint8_t action_=0,preset_=0,appliedPreset_=0,volumeBefore_=0;int8_t initial_=-1;
   uint32_t startAt_=0,previewAt_=0,previewDial_=0;
   const char* error_="";
   ManualTuning::State lastNormal_{},previewNormal_{};

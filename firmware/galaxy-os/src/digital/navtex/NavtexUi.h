@@ -70,8 +70,10 @@ template<class Canvas> void draw(Canvas& c,const NavtexSession::View& v){
     if(n<=3)labels[n]=GalaxyLocale::DecoderText::Back;
     CwMenuUi::draw(c,GalaxyLocale::DecoderText::NavFreq,labels,nullptr,count>4?4:count,v.preset,GalaxyLocale::DecoderText::TurnSelect,GalaxyLocale::DecoderText::ClickApply,v.busy?GalaxyLocale::DecoderText::Tuning:v.preset==n?GalaxyLocale::DecoderText::Back:v.previewed?GalaxyLocale::DecoderText::Tuned:GalaxyLocale::DecoderText::Ready);
   }else{
-    const char* labels[kActionCount]={GalaxyLocale::DecoderText::NavFreq,GalaxyLocale::DecoderText::ClearText,GalaxyLocale::DecoderText::Reset,GalaxyLocale::DecoderText::Back,GalaxyLocale::DecoderText::ExitNav};
-    CwMenuUi::draw(c,GalaxyLocale::DecoderText::NavActions,labels,nullptr,kActionCount,v.action,GalaxyLocale::DecoderText::TurnSelect,GalaxyLocale::DecoderText::ClickOpen,v.error&&v.error[0]?GalaxyLocale::DecoderText::error(v.error):"SITOR-B / CCIR 476",true);
+    const char* labels[kActionCount]={GalaxyLocale::DecoderText::NavFreq,GalaxyLocale::DecoderText::Volume,GalaxyLocale::DecoderText::ClearText,GalaxyLocale::DecoderText::Reset,GalaxyLocale::DecoderText::Back,GalaxyLocale::DecoderText::ExitNav};
+    char volume[16];snprintf(volume,sizeof(volume),"%u / 63",static_cast<unsigned>(v.volume));
+    const char* values[kActionCount]={nullptr,volume,nullptr,nullptr,nullptr,nullptr};
+    CwMenuUi::draw(c,GalaxyLocale::DecoderText::NavActions,labels,values,kActionCount,v.action,v.editing?GalaxyLocale::DecoderText::TurnVolume:GalaxyLocale::DecoderText::TurnSelect,v.editing?GalaxyLocale::DecoderText::ClickDone:GalaxyLocale::DecoderText::ClickOpen,v.error&&v.error[0]?GalaxyLocale::DecoderText::error(v.error):"SITOR-B / CCIR 476",true);
   }
 }
 }

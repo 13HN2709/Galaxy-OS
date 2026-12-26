@@ -47,7 +47,7 @@ private:
   CpuProfile selectedProfile_ = CpuProfile::Auto;
   bool waterfallActive_ = false;
   bool fastWaterfallActive_ = false;
-  uint8_t fastWaterfallClockMHz_ = 160;
+  uint8_t fastWaterfallClockMHz_ = 80;
   uint32_t autoClockMHz_ = 0;
   Lease leases_[static_cast<uint8_t>(PerformanceReason::Count)]{};
 

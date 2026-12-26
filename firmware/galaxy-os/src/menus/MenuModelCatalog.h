@@ -20,7 +20,7 @@ inline const char* quickMenuLabel(bool live,uint8_t index){
   if(live&&index==kQuickWaterfallIndex)return GalaxyLocale::MenuText::Waterfall;
   return GalaxyLocale::MenuText::Back;
 }
-constexpr uint8_t liveWaterfallClockIndex(uint8_t mhz){return mhz==80?0:mhz==240?2:1;}
+constexpr uint8_t liveWaterfallClockIndex(uint8_t mhz){return mhz==160?1:mhz==240?2:0;}
 inline const char* liveWaterfallClockLabel(uint8_t index){
   static const char* const labels[]={"80 MHz ECO","160 MHz NORMAL","240 MHz TURBO",GalaxyLocale::MenuText::Back};
   return labels[index<4?index:3];

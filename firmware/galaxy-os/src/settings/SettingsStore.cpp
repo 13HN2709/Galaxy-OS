@@ -203,9 +203,9 @@ bool SettingsStore::saveCpuProfile(uint8_t profile) {
          preferences_.putUChar(kCpuProfileKey, profile) == sizeof(uint8_t);
 }
 uint8_t SettingsStore::liveWaterfallClock() {
-  if(!ready_)return 160;
-  const uint8_t mhz=preferences_.getUChar(kLiveWaterfallClockKey,160);
-  return mhz==80||mhz==160||mhz==240?mhz:160;
+  if(!ready_)return 80;
+  const uint8_t mhz=preferences_.getUChar(kLiveWaterfallClockKey,80);
+  return mhz==80||mhz==160||mhz==240?mhz:80;
 }
 bool SettingsStore::saveLiveWaterfallClock(uint8_t mhz) {
   return ready_&&(mhz==80||mhz==160||mhz==240)&&

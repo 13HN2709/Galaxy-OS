@@ -22,13 +22,14 @@ template<class Canvas> void draw(Canvas& c,const WefaxSession::View& v){
     return;
   }
   if(v.actions){
-    const char* labels[kActionCount]={GalaxyLocale::DecoderText::FaxFreq,GalaxyLocale::DecoderText::StartHere,GalaxyLocale::DecoderText::StopReceive,GalaxyLocale::DecoderText::ClearImage,GalaxyLocale::DecoderText::Slant,GalaxyLocale::DecoderText::Back,GalaxyLocale::DecoderText::ExitFax};
-    char ppm[16],measured[40];
+    const char* labels[kActionCount]={GalaxyLocale::DecoderText::FaxFreq,GalaxyLocale::DecoderText::StartHere,GalaxyLocale::DecoderText::StopReceive,GalaxyLocale::DecoderText::ClearImage,GalaxyLocale::DecoderText::Slant,GalaxyLocale::DecoderText::Volume,GalaxyLocale::DecoderText::Back,GalaxyLocale::DecoderText::ExitFax};
+    char ppm[16],measured[40],volume[16];
+    snprintf(volume,sizeof(volume),"%u / 63",static_cast<unsigned>(v.volume));
     snprintf(ppm,sizeof(ppm),"%+d ppm",static_cast<int>(v.status.ppm));
     if(v.status.hasMeasured)snprintf(measured,sizeof(measured),GalaxyLocale::DecoderText::MeasuredFmt,static_cast<int>(v.status.measured));
     else measured[0]=0;
-    const char* values[kActionCount]={nullptr,nullptr,nullptr,nullptr,ppm,nullptr,nullptr};
-    CwMenuUi::draw(c,GalaxyLocale::DecoderText::FaxActions,labels,values,kActionCount,v.action,GalaxyLocale::DecoderText::TurnSelect,v.editing?GalaxyLocale::DecoderText::TurnAdjust:GalaxyLocale::DecoderText::ClickOpen,v.error&&v.error[0]?GalaxyLocale::DecoderText::error(v.error):measured);return;
+    const char* values[kActionCount]={nullptr,nullptr,nullptr,nullptr,ppm,volume,nullptr,nullptr};
+    CwMenuUi::draw(c,GalaxyLocale::DecoderText::FaxActions,labels,values,kActionCount,v.action,v.editing?(v.action==5?GalaxyLocale::DecoderText::TurnVolume:GalaxyLocale::DecoderText::TurnAdjust):GalaxyLocale::DecoderText::TurnSelect,v.editing?GalaxyLocale::DecoderText::ClickDone:GalaxyLocale::DecoderText::ClickOpen,v.error&&v.error[0]?GalaxyLocale::DecoderText::error(v.error):measured);return;
   }
   c.setTextDatum(TL_DATUM);c.setTextColor(0xFFFF);c.setFont(&lgfx::fonts::Orbitron_Light_24);
   char frequency[24];

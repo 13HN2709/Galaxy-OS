@@ -59,7 +59,7 @@ Il waterfall rappresenta le componenti di frequenza reali dell'audio ricevuto co
 
 - FFT a 512 punti (analisi dello spettro) con 256 colonne di misura da 0 a 2 kHz audio.
 - Sintonia immediata con l'encoder anche quando il display è in funzione.
-- Opzione dedicata nel menu rapido per il clock CPU di **80, 160 o 240 MHz**. La scelta viene salvata e vale solo per questo layout.
+- Opzione dedicata nel menu rapido per il clock CPU di **80, 160 o 240 MHz** (predefinito: **80 MHz**). Una scelta salvata esplicitamente viene mantenuta e vale solo per questo layout.
 - Frequenza di aggiornamento delle righe misurata realmente invece di un valore fisso.
 
 Nelle prove sul dispositivo sono state raggiunte circa 23–24 righe al secondo a 160 MHz e 31–32 a 240 MHz. La velocità dipende dal carico; la frequenza di campionamento audio resta invariata.
@@ -95,6 +95,8 @@ Undici temi cromatici selezionabili offrono ulteriori possibilità di personaliz
 Uno spettro RF misura in sequenza le frequenze radio; Robo Rocky Waterfall analizza invece l'audio della stazione attualmente sintonizzata. Le due funzioni si completano.
 
 ### 🔤 Decoder digitali
+
+**Controlli decoder:** I menu Actions di tutti i decoder integrati offrono la regolazione del volume. Ora è presente anche in NAVTEX e WEFAX, che partono dal volume radio attuale e lo ripristinano all'uscita.
 
 Molti segnali radio interessanti non sono voce, ma toni che trasportano messaggi, nominativi o immagini. Galaxy OS può decodificarli direttamente sul dispositivo.
 

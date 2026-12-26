@@ -59,7 +59,7 @@ Der Wasserfall stellt echte Frequenzanteile des empfangenen Audiosignals als far
 
 - 512-Punkt-FFT (Spektralanalyse) mit 256 Messspalten über 0–2 kHz Audiofrequenz.
 - Unmittelbare Frequenzabstimmung per Encoder, auch während die Anzeige läuft.
-- Ein eigener Quick-Menüpunkt mit **80, 160 oder 240 MHz** Prozessortakt. Die Auswahl wird gespeichert und gilt nur für dieses Layout.
+- Ein eigener Quick-Menüpunkt mit **80, 160 oder 240 MHz** Prozessortakt (Standard: **80 MHz**). Eine ausdrücklich gespeicherte Wahl bleibt erhalten und gilt nur für dieses Layout.
 - Tatsächlich gemessene Zeilenrate statt einer fest eingeblendeten Geschwindigkeitsangabe.
 
 Im Gerätetest wurden bei 160 MHz etwa 23–24 und bei 240 MHz etwa 31–32 Zeilen pro Sekunde erreicht. Die Geschwindigkeit hängt von der jeweiligen Last ab; die Audio-Abtastrate bleibt gleich.
@@ -95,6 +95,8 @@ Elf auswählbare Farbthemen bieten weitere Gestaltungsmöglichkeiten. Das Phys1c
 Ein RF-Spektrum misst nacheinander Radiofrequenzen. Der Robo Rocky Waterfall analysiert dagegen das Audio des gerade eingestellten Senders. Beide Funktionen ergänzen sich.
 
 ### 🔤 Digitale Decoder
+
+**Bedienung der Decoder:** Die Actions-Menüs aller integrierten Decoder bieten eine Lautstärkeregelung. NAVTEX und WEFAX wurden dafür ergänzt; sie starten mit der bisherigen Radio-Lautstärke und stellen sie beim Verlassen wieder her.
 
 Viele interessante Funksignale bestehen nicht aus Sprache, sondern aus Tönen, die Nachrichten, Rufzeichen oder Bilder übertragen. Galaxy OS kann solche Signale direkt am Gerät auswerten.
 
