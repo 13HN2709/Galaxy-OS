@@ -1,6 +1,6 @@
-<div align="center">
+[🇩🇪 Deutsch](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.md) · [🇬🇧 English](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.en.md) · [🇮🇹 Italiano](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.it.md) · [🇷🇺 Русский](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.ru.md)
 
-[🇩🇪 Deutsch](README.md) | [🇬🇧 English](README.en.md) | [🇮🇹 Italiano](README.it.md) | [🇷🇺 Русский](README.ru.md)
+<div align="center">
 
 <img src="firmware/galaxy-os/assets/splash.png" alt="Schermata di avvio Galaxy OS" width="360">
 
@@ -16,7 +16,7 @@
 
 [**Download firmware**](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases) · [**Funzionalità**](#cosa-può-fare-galaxy-os) · [**Sviluppo**](#dietro-le-quinte) · [**Ringraziamenti**](#ringraziamenti)
 
-**Galaxy OS 1.1:** [Quattro BIN DE · EN · IT · RU e checksum](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1). Pubblicazione dopo CI riuscita; la [versione 1.0](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.0) rimane disponibile.
+**Galaxy OS 1.1:** [Quattro BIN DE · EN · IT · RU e checksum](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1). Pubblicato ufficialmente e verificato (build #230); la [versione 1.0](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.0) rimane disponibile.
 
 </div>
 
