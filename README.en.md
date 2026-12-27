@@ -1,5 +1,12 @@
 [🇩🇪 Deutsch](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.md) · [🇬🇧 English](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.en.md) · [🇮🇹 Italiano](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.it.md) · [🇷🇺 Русский](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.ru.md)
 
+## ⚠️ IMPORTANT: READ BEFORE FLASHING!
+
+> [!WARNING]
+> **Galaxy OS is optimized for the GNBD DualBoot Firmware Manager (DBFM). Install only as an app BIN into a suitable DBFM app slot. Other flashing methods are explicitly without guarantee.** Back up the entire flash and keep a working fallback slot. Do not overwrite bootloaders, partition tables or recovery data.
+>
+> **[Full DBFM installation guide](#dbfm-installation)**
+
 <div align="center">
 
 <img src="firmware/galaxy-os/assets/splash.png" alt="Galaxy OS splash screen" width="360">
@@ -190,21 +197,25 @@ For more detail see the [architecture](docs/ARCHITECTURE.md), [layout documentat
 | Build profile | OSPI, identical 8 MB flash setting for all four languages |
 | Dual boot | Specifically for GNBD DBFM (DualBoot Firmware Manager), reference v4.2.2 (DES) |
 
-### ⚠️ Installation with DBFM (DualBoot Firmware Manager)
+<a name="dbfm-installation"></a>
 
-> **Important:** Galaxy OS v1.1 was optimized for the [GNBD DualBoot Firmware Manager (DBFM)](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot). The reference device is ATS Mini V4 with ESP32-S3 N16R8 (16 MB flash and 8 MB OPI PSRAM). Other flashing methods, bootloaders and hardware variants have not been sufficiently tested and are explicitly **without guarantee**.
+## ⚠️ Installation with DBFM (DualBoot Firmware Manager)
+
+> [!WARNING]
+> **Important: Galaxy OS v1.1 was optimized for the [GNBD DualBoot Firmware Manager (DBFM)](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot). The reference device is ATS Mini V4 with ESP32-S3 N16R8 (16 MB flash and 8 MB OPI PSRAM). Other flashing methods, bootloaders and hardware variants have not been sufficiently tested and are explicitly without guarantee.**
 
 **Why partition size matters:** Each 1.1 app image is checked against the **3.5 MiB (3,670,016 bytes)** limit before publication. The 8 MB flash setting in the build profile is not the physical flash capacity or DBFM app slot size. Other or smaller slots have not been sufficiently tested.
 
-**Recommended installation (DBFM already set up):**
+### Recommended installation (DBFM already set up):
 
-1. Check your device, PSRAM variant and installed DBFM version. If DBFM is not set up, first follow only the [official DBFM documentation](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot). The Galaxy OS BIN does not install the boot manager.
-2. Back up the entire flash and important settings. Keep a known working firmware slot untouched as a fallback.
-3. Download **exactly one** language BIN from [release v1.1](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1) and verify its SHA256 checksum. Open DBFM by holding the encoder during power-on. With DBFM v4.2.2 you can load the image through its OTA menu or web interface on local Wi-Fi.
-4. Via the web interface, open **Firmware → Upload**, select the BIN and the intended free app slot (App0 or App1) or one you deliberately choose to overwrite. Check the displayed slot size and destination before starting.
-5. Wait until flashing has finished successfully, and do not power off during it. Boot Galaxy OS from the new slot. If it fails to boot, use the preserved working slot via DBFM.
+1. **Check your device, PSRAM variant and installed DBFM version. If DBFM is not set up, first follow only the [official DBFM documentation](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot). The Galaxy OS BIN does not install the boot manager.**
+2. **Back up the entire flash and important settings. Keep a known working firmware slot untouched as a fallback.**
+3. **Download exactly one language BIN from [release v1.1](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1) and verify its SHA256 checksum. Open DBFM by holding the encoder during power-on. With DBFM v4.2.2 you can load the image through its OTA menu or web interface on local Wi-Fi.**
+4. **Via the web interface, open Firmware → Upload, select the BIN and the intended free app slot (App0 or App1) or one you deliberately choose to overwrite. Check the displayed slot size and destination before starting.**
+5. **Wait until flashing has finished successfully, and do not power off during it. Boot Galaxy OS from the new slot. If it fails to boot, use the preserved working slot via DBFM.**
 
-**Not a full flash image:** the published BIN is an app image only. Never use it as a merged/full-flash image or overwrite partition tables, bootloaders, recovery data or unknown flash addresses with it. Preserve the existing DBFM/DES layout and other app slot in particular.
+> [!CAUTION]
+> **Not a full flash image: the published BIN is an app image only. Never use it as a merged/full-flash image or overwrite partition tables, bootloaders, recovery data or unknown flash addresses with it. Preserve the existing DBFM/DES layout and other app slot in particular.**
 
 More information: [Original DBFM project and installation instructions](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot), [technical compatibility check](docs/DBFM_4_2_2_COMPATIBILITY_CHECK.md).
 

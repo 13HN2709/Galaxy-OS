@@ -1,5 +1,12 @@
 [🇩🇪 Deutsch](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.md) · [🇬🇧 English](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.en.md) · [🇮🇹 Italiano](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.it.md) · [🇷🇺 Русский](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.ru.md)
 
+## ⚠️ WICHTIG: VOR DEM FLASHEN LESEN!
+
+> [!WARNING]
+> **Galaxy OS ist für den GNBD DualBoot Firmware Manager (DBFM) optimiert. Nur als App-BIN in einen passenden DBFM-App-Slot installieren. Andere Flashverfahren sind ausdrücklich ohne Gewähr.** Ein vollständiges Flash-Backup und ein funktionierender Rückfall-Slot sind wichtig. Keine Bootloader, Partitionstabellen oder Recovery-Daten überschreiben.
+>
+> **[Zur vollständigen DBFM-Installationsanleitung](#dbfm-installation)**
+
 <div align="center">
 
 <img src="firmware/galaxy-os/assets/splash.png" alt="Galaxy OS Startbild" width="360">
@@ -190,21 +197,25 @@ Weitere Einzelheiten stehen in der [Architektur](docs/ARCHITECTURE.md), der [Lay
 | Buildprofil | OSPI, identische 8-MB-Flash-Einstellung für alle vier Sprachen |
 | Dual-Boot | Speziell für GNBD DBFM (DualBoot Firmware Manager), Referenz v4.2.2 (DES) |
 
-### ⚠️ Installation mit DBFM (DualBoot Firmware Manager)
+<a name="dbfm-installation"></a>
 
-> **Wichtig:** Galaxy OS v1.1 wurde für den Einsatz mit dem [GNBD DualBoot Firmware Manager (DBFM)](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot) optimiert. Das Referenzgerät ist der ATS Mini V4 mit ESP32-S3 N16R8 (16 MB Flash und 8 MB OPI-PSRAM). Andere Flashverfahren, Bootloader und Hardwarevarianten wurden nicht ausreichend geprüft und erfolgen ausdrücklich **ohne Gewähr**.
+## ⚠️ Installation mit DBFM (DualBoot Firmware Manager)
+
+> [!WARNING]
+> **Wichtig: Galaxy OS v1.1 wurde für den Einsatz mit dem [GNBD DualBoot Firmware Manager (DBFM)](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot) optimiert. Das Referenzgerät ist der ATS Mini V4 mit ESP32-S3 N16R8 (16 MB Flash und 8 MB OPI-PSRAM). Andere Flashverfahren, Bootloader und Hardwarevarianten wurden nicht ausreichend geprüft und erfolgen ausdrücklich ohne Gewähr.**
 
 **Warum die Partitionsgröße so wichtig ist:** Die vier 1.1-App-Images werden vor Veröffentlichung jeweils gegen **3,5 MiB (3.670.016 Byte)** geprüft. Die 8-MB-Flash-Einstellung des Buildprofils ist nicht die physische Flash-Größe oder die DBFM-App-Slotgröße. Andere oder kleinere Slots sind nicht ausreichend geprüft.
 
-**Empfohlener Installationsweg (DBFM bereits eingerichtet):**
+### Empfohlener Installationsweg (DBFM bereits eingerichtet):
 
-1. Prüfe Gerät, PSRAM-Variante und vorhandenen DBFM-Stand. Bei einem noch nicht eingerichteten Gerät folge zunächst ausschließlich der [offiziellen DBFM-Dokumentation](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot). Die Galaxy-OS-BIN installiert nicht den Bootmanager.
-2. Sichere den vollständigen Flash und wichtige Einstellungen. Lasse einen bekannten funktionierenden Firmware-Slot als Rückfallmöglichkeit unangetastet.
-3. Lade aus dem [Release v1.1](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1) **genau eine** Sprach-BIN herunter und prüfe ihre SHA256-Prüfsumme. Öffne DBFM durch Gedrückthalten des Encoders beim Einschalten. Bei DBFM v4.2.2 kannst du das Image entweder über das OTA-Menü oder über die DBFM-Weboberfläche im lokalen WLAN laden.
-4. Über die Weboberfläche: **Firmware → Upload** öffnen, die BIN auswählen und den vorgesehenen freien bzw. bewusst zum Überschreiben gewählten App-Slot (App0 oder App1) wählen. Kontrolliere die angezeigte Slotgröße und den Zielslot vor dem Start.
-5. Warte den erfolgreichen Flashvorgang vollständig ab und schalte das Gerät dabei nicht aus. Starte anschließend Galaxy OS aus dem neuen Slot. Falls der Start fehlschlägt, nutze den zuvor erhaltenen funktionierenden Slot über DBFM.
+1. **Prüfe Gerät, PSRAM-Variante und vorhandenen DBFM-Stand. Bei einem noch nicht eingerichteten Gerät folge zunächst ausschließlich der [offiziellen DBFM-Dokumentation](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot). Die Galaxy-OS-BIN installiert nicht den Bootmanager.**
+2. **Sichere den vollständigen Flash und wichtige Einstellungen. Lasse einen bekannten funktionierenden Firmware-Slot als Rückfallmöglichkeit unangetastet.**
+3. **Lade aus dem [Release v1.1](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1) genau eine Sprach-BIN herunter und prüfe ihre SHA256-Prüfsumme. Öffne DBFM durch Gedrückthalten des Encoders beim Einschalten. Bei DBFM v4.2.2 kannst du das Image entweder über das OTA-Menü oder über die DBFM-Weboberfläche im lokalen WLAN laden.**
+4. **Über die Weboberfläche: Firmware → Upload öffnen, die BIN auswählen und den vorgesehenen freien bzw. bewusst zum Überschreiben gewählten App-Slot (App0 oder App1) wählen. Kontrolliere die angezeigte Slotgröße und den Zielslot vor dem Start.**
+5. **Warte den erfolgreichen Flashvorgang vollständig ab und schalte das Gerät dabei nicht aus. Starte anschließend Galaxy OS aus dem neuen Slot. Falls der Start fehlschlägt, nutze den zuvor erhaltenen funktionierenden Slot über DBFM.**
 
-**Kein vollständiges Flash-Image:** Die veröffentlichte BIN ist ausschließlich ein App-Image. Sie darf nicht als Merged-/Full-Flash-Image verwendet werden. Keine Partitionstabellen, Bootloader, Recovery-Daten oder unbekannten Flash-Adressen damit überschreiben. Insbesondere das vorhandene DBFM-/DES-Layout und der andere App-Slot sollen erhalten bleiben.
+> [!CAUTION]
+> **Kein vollständiges Flash-Image: Die veröffentlichte BIN ist ausschließlich ein App-Image. Sie darf nicht als Merged-/Full-Flash-Image verwendet werden. Keine Partitionstabellen, Bootloader, Recovery-Daten oder unbekannten Flash-Adressen damit überschreiben. Insbesondere das vorhandene DBFM-/DES-Layout und der andere App-Slot sollen erhalten bleiben.**
 
 Weitere Informationen: [DBFM-Originalprojekt und Installationsanleitung](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot), [technischer Kompatibilitätsabgleich](docs/DBFM_4_2_2_COMPATIBILITY_CHECK.md).
 
