@@ -7,12 +7,15 @@
 #include <Preferences.h>
 #include "../weather/WeatherService.h"
 #include "AppViewSession.h"
+#include "AppFtxSession.h"
 
 class NetworkWorkerCoordinator;
 
 class TcpRemoteService;
 class WebReceiver;
 class FmAudioFftService;
+class FtxDecoderService;
+struct FtxUiState;
 namespace CwTrainer { class Service; }
 
 class WifiClient {
@@ -50,6 +53,8 @@ public:
   bool appWantsFft()const{return appView_.fft(millis());}
   void endAppView(){appView_.clear();}
   void observeAppWaterfall();
+  void setAppFtxSource(FtxDecoderService* source,const FtxUiState* view){appFtxSource_=source;appFtxUi_=view;}
+  AppFtxSession& appFtx(){return appFtx_;}
   void update(bool timeSynchronized = false);
   bool connected() const;
   bool setupAccessPointActive() const { return apActive_; }
@@ -76,6 +81,10 @@ private:
   const FmAudioFftService* appWaterfallSource_=nullptr;
   AppViewSession appView_;
   AppWaterfallExport appExport_;
+  AppFtxSession appFtx_;
+  FtxDecoderService* appFtxSource_=nullptr;
+  const FtxUiState* appFtxUi_=nullptr;
+  uint32_t appLastFtxWaterfall_=0;
   bool appViewAllowed_=false;
   uint32_t appLastFftReply_=0;
   struct Login {char user[33]={};char password[65]={};} login_;
@@ -132,6 +141,8 @@ private:
   void handleWebRds();
   void handleAppView(bool write);
   void handleAppWaterfall();
+  void handleAppFtx(bool write);
+  void handleAppFtxWaterfall();
   void handleWebMemories();
   void handleMemoryData();
   void handleMemorySave();

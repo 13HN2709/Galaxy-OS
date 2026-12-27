@@ -183,6 +183,7 @@ template <typename Canvas> void drawMap(Canvas& canvas,const AmberwaveFtxPresent
 }
 
 }
+void amberwaveExtractCall(const char* message,char* out,size_t capacity){if(message&&out&&capacity>0)findCall(message,out,capacity);}
 void amberwaveFtxLayoutReset(){selectedView=AmberwaveFtxView::Split;}
 void amberwaveFtxLayoutSetView(AmberwaveFtxView view){selectedView=view;}
 void amberwaveFtxLayoutRotate(int steps){while(steps>0){selectedView=static_cast<AmberwaveFtxView>((static_cast<uint8_t>(selectedView)+1)%4);--steps;}while(steps<0){selectedView=static_cast<AmberwaveFtxView>((static_cast<uint8_t>(selectedView)+3)%4);++steps;}}

@@ -39,7 +39,7 @@ private:
 // task. Do not copy/compute ADC or FFT samples here; exclude retune transients.
 class AppWaterfallExport {
 public:
-  static constexpr uint8_t kMaxRows=12;
+  static constexpr uint8_t kMaxRows=24;
   static constexpr uint32_t kSettleMs=220;
   void observe(bool available,uint32_t hz,uint8_t mode,uint32_t generation,uint32_t now){
     if(!available){if(present_)present_=false;return;}

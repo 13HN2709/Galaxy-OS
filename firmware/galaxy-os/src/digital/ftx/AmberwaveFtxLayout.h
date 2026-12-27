@@ -5,6 +5,8 @@
 
 enum class AmberwaveFtxView : uint8_t { Split=0, Waterfall=1, Log=2, Map=3 };
 void amberwaveFtxLayoutReset();
+// Presentation-only wrapper: same callsign selection as the existing log view.
+void amberwaveExtractCall(const char* message,char* out,size_t capacity);
 void amberwaveFtxLayoutRotate(int steps);
 AmberwaveFtxView amberwaveFtxLayoutView();
 void amberwaveFtxLayoutSetView(AmberwaveFtxView view);

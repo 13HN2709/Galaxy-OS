@@ -1,4 +1,5 @@
 #include "../src/network/AppViewSession.h"
+#include "../src/network/AppFtxSession.h"
 #include <cassert>
 #include <cstdio>
 
@@ -32,7 +33,7 @@ int main(){
     out.observe(true,95400000,0,58,330);
     assert(out.rows(95400000,0,58,64,330)==2);
     out.observe(true,95400000,0,100,800);
-    assert(out.rows(95400000,0,100,64,800)==12);
+    assert(out.rows(95400000,0,100,64,800)==24);
     assert(out.rows(95400000,0,100,4,800)==4);
     assert(out.rows(95500000,0,100,64,800)==0);
     assert(out.rows(95400000,0,100,64,1801)==0);
@@ -45,5 +46,17 @@ int main(){
     assert(out.rows(95500000,0,9,64,1300)==8);
     out.observe(true,95500000,0,2,1400);
     assert(out.rows(95500000,0,2,64,1400)==0);
-    std::puts("App presentation lease and bounded FFT export verified");
+    AppFtxSession ftx;
+    assert(!ftx.queue(1000,false,1));
+    assert(ftx.queue(7074000,true,100)&&ftx.queued());
+    assert(!ftx.queue(14074000,false,200));
+    assert(!ftx.timedOut(8099)&&ftx.timedOut(8100));
+    ftx.failed("timeout");assert(!ftx.busy());
+    assert(ftx.queue(7074000,false,8200));
+    ftx.requestStop();ftx.started(true);assert(ftx.queued()&&ftx.stopWanted());
+    ftx.ended();assert(!ftx.busy());
+    assert(ftx.queue(7074000,false,8300));ftx.started(false);
+    assert(ftx.active()&&!ftx.offline()&&!ftx.fft());
+    ftx.requestStop();assert(ftx.stopWanted());ftx.ended();assert(!ftx.active());
+    std::puts("App presentation lease, remote FT8 request and bounded FFT export verified");
 }

@@ -877,6 +877,64 @@ FtxStartRequestResult requestFtxDecoderSession(
   return FtxStartRequestResult::Started;
 }
 
+// Remote wrapper only: all decoder entry/exit, audio state, preset and
+// published-message handling remain the same existing local routines.
+void stopRemoteAppFtx(){
+  if(wifi.appFtx().active())stopFtxDecoderSession();
+  if(wifi.appFtx().busy()){
+    wifi.appFtx().ended();
+    display.notifyTuning();
+  }
+}
+void tickRemoteAppFtx(){
+  auto& session=wifi.appFtx();
+  if(!session.busy())return;
+  if(!wifi.appViewActive()||session.stopWanted()){stopRemoteAppFtx();return;}
+  if(session.active()){
+    if(!ftxDecoder.active()||ftxDecoder.mode()!=FtxMode::FT8)session.failed("decoder_ended");
+    return;
+  }
+  if(session.timedOut(millis())){session.failed("resources_timeout");return;}
+  if(!manualProgramAllowed()||manualRadioOwned()||menuOpen||quickMenuActive||webReceiver.busy()||
+     wifi.isOff()||eibi.downloading()||eibiDownloadPending||!radio.isReady()){
+    session.failed("receiver_busy");return;
+  }
+  // Existing visualization is an independent subscriber; retire it before
+  // entering the existing FT8 routine, exactly as with local direct launch.
+  if(fmAudioFft.active())fmAudioFft.exit();
+  networkWorkers.requestStopAll();
+  if(!networkWorkers.allRetired())return;
+  const FtxEngine engine=session.fft()?FtxEngine::Experimental:FtxEngine::Original;
+  const bool offline=engine==FtxEngine::Experimental?settingsStore.fftOfflineSync():settingsStore.ftxOfflineSync();
+  if(!offline&&(!systemClock.synchronized()||(engine==FtxEngine::Experimental&&!wifi.connected()))){
+    session.failed("utc_required");return;
+  }
+  int16_t presetIndex=-1;
+  for(uint8_t i=0;i<kDecoderFrequencyPresetCount;++i){
+    const auto& preset=kDecoderFrequencyPresets[i];
+    if(preset.decoder==DecoderKind::FT8&&preset.modulation==RadioModulation::USB&&
+        static_cast<int64_t>(preset.frequencyKHz)*1000+preset.bfoOffsetHz==session.hz()){presetIndex=i;break;}
+  }
+  if(presetIndex<0||webReceiver.actualHz()!=session.hz()||WebReceiver::atsMode(radio.snapshot().modulation)!=2){
+    session.failed("preset_not_confirmed");return;
+  }
+  // Same network-aware clock rule already used for the live waterfall; no
+  // DSP/slot changes or reduction of an explicitly selected 240 MHz clock.
+  performance.setFastWaterfallNetworkActive(true);
+  performance.setFastWaterfallActive(true);
+  if(!tuneDecoderPreset(static_cast<uint8_t>(presetIndex))){
+    session.failed("preset_failed");return;
+  }
+  const auto result=requestFtxDecoderSession(FtxMode::FT8,offline,engine,presetIndex,false,false);
+  if(result!=FtxStartRequestResult::Started){
+    if(result==FtxStartRequestResult::Pending)cancelPendingFtxStart("remote FT8 refuses deferred entry");
+    restoreDecoderPresetRadioState();
+    session.failed("decoder_start_failed");return;
+  }
+  commitDecoderPresetRadioState();
+  session.started(offline);
+  BootDiagnostics::write("[APP FT8] existing decoder active");
+}
 void updatePendingFtxStart() {
   if (!pendingFtxStart.active) return;
   if (pendingFtxStart.mode == FtxMode::FT8 &&
@@ -1387,6 +1445,7 @@ void setup() {
   webReceiver.setSplash(GALAXY_OS_BOOT_PNG,GALAXY_OS_BOOT_PNG_LEN);
   wifi.setWebReceiver(&webReceiver);
   wifi.setAppWaterfallSource(&fmAudioFft);
+  wifi.setAppFtxSource(&ftxDecoder,&ftxUiState);
   BootDiagnostics::printf("[BOOT][STAGE] before wifi.begin free_heap=%u max_block=%u", static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMaxAllocHeap()));
   wifi.begin();
   MemoryManager::logStage("WIFI_INIT_DONE");
@@ -1423,19 +1482,21 @@ void loop() {
     if(vfoAB.beginStartup(radio)){menuOpen=true;menuPage=VfoAB::kPage;menuSelection=0;}
     else tcpRemote.setLocalSweepActive(false);
   }
-  bool remoteReceiverBusy=bootSplashActive||!programmeMonitorAllowed()||rfSweep.ownsRadio()||manualRadioOwned()||cwTrainer.active()||webReceiver.busy();
+  bool remoteReceiverBusy=bootSplashActive||!programmeMonitorAllowed()||rfSweep.ownsRadio()||manualRadioOwned()||cwTrainer.active()||webReceiver.busy()||wifi.appFtx().busy();
   tcpRemote.setReceiverBusy(remoteReceiverBusy);
   performance.setFastWaterfallNetworkActive(!wifi.isOff()||wifi.modeTransitionPending());
+  const bool remoteFtxActive=wifi.appFtx().active()&&ftxDecoder.active()&&ftxDecoder.mode()==FtxMode::FT8;
   const bool appViewAllowed=!bootSplashActive&&!menuOpen&&!quickMenuActive&&
-    manualProgramAllowed()&&!manualRadioOwned()&&!rfSweep.active()&&!eibi.downloading()&&!eibiDownloadPending;
+    (manualProgramAllowed()||remoteFtxActive)&&!manualRadioOwned()&&!rfSweep.active()&&!eibi.downloading()&&!eibiDownloadPending;
   wifi.prepareAppView(appViewAllowed);
   wifi.update(systemClock.synchronized());
-  const bool webAllowed=!bootSplashActive&&!menuOpen&&!quickMenuActive&&manualProgramAllowed()&&!manualRadioOwned()&&!rfSweep.active()&&!eibi.downloading()&&!eibiDownloadPending;
+  const bool webAllowed=!wifi.appFtx().busy()&&!bootSplashActive&&!menuOpen&&!quickMenuActive&&manualProgramAllowed()&&!manualRadioOwned()&&!rfSweep.active()&&!eibi.downloading()&&!eibiDownloadPending;
   static bool webLock=false;
   if(webReceiver.busy()&&!webLock&&webAllowed){tcpRemote.setLocalSweepActive(true);webLock=true;}
   webReceiver.tick(webAllowed,wifi.cwTrainerNetworkAvailable(),!fmAudioFft.active()&&networkWorkers.allRetired());
   if(webLock&&!webReceiver.busy()){tcpRemote.setLocalSweepActive(false);webLock=false;}
-  remoteReceiverBusy=bootSplashActive||!programmeMonitorAllowed()||rfSweep.ownsRadio()||manualRadioOwned()||cwTrainer.active()||webReceiver.busy();
+  tickRemoteAppFtx();
+  remoteReceiverBusy=bootSplashActive||!programmeMonitorAllowed()||rfSweep.ownsRadio()||manualRadioOwned()||cwTrainer.active()||webReceiver.busy()||wifi.appFtx().busy();
   tcpRemote.setReceiverBusy(remoteReceiverBusy);
   tcpRemote.updateUsb(usbRemoteEnabled,remoteReceiverBusy);
   if(bleModePending&&!bootSplashActive){
@@ -1491,6 +1552,7 @@ void loop() {
   while (encoder.poll(inputEvent)) {
     ++encoderEventCount;
     wifi.endAppView(); // local encoder immediately takes back the normal display
+    stopRemoteAppFtx();
     if(trainerClosedThisLoop)continue;
     if(webReceiver.busy()){if(inputEvent.type==EncoderEventType::LongPress)webReceiver.cancel();continue;}
     if (bootSplashActive || bootSplashReleasedThisLoop) {
@@ -2958,11 +3020,11 @@ void loop() {
   const bool appView=wifi.appViewActive()&&!menuOpen&&!quickMenuActive;
   // In the hidden view, run the existing visualizer only on app demand.
   const bool fastLiveSelected=appView?wifi.appWantsFft():effectiveLayout==AtsLayouts::LiveWaterfallTest;
-  const bool fmAudioFftSelected=!webReceiver.busy()&&!menuOpen&&!ftxDecoder.active()&&!cwSession.active()&&!rttySession.active()&&!navtexSession.active()&&!wefaxSession.active()&&!js8Session.active()&&!pskSession.active()&&!hfAprsSession.active()&&!sstvSession.active()&&!oliviaSession.active()&&!wsprSession.active()&&!feldHellSession.active()&&!pendingFtxStart.active&&(appView?fastLiveSelected:(effectiveLayout==AtsLayouts::NeonBars||fastLiveSelected));
+  const bool fmAudioFftSelected=!wifi.appFtx().busy()&&!webReceiver.busy()&&!menuOpen&&!ftxDecoder.active()&&!cwSession.active()&&!rttySession.active()&&!navtexSession.active()&&!wefaxSession.active()&&!js8Session.active()&&!pskSession.active()&&!hfAprsSession.active()&&!sstvSession.active()&&!oliviaSession.active()&&!wsprSession.active()&&!feldHellSession.active()&&!pendingFtxStart.active&&(appView?fastLiveSelected:(effectiveLayout==AtsLayouts::NeonBars||fastLiveSelected));
   // A decoder may have restored Wi-Fi earlier in this same loop. Apply
   // the visualizer clock guard before starting its existing capture task.
   performance.setFastWaterfallNetworkActive(!wifi.isOff()||wifi.modeTransitionPending());
-  performance.setFastWaterfallActive(fmAudioFftSelected&&fastLiveSelected&&(fmAudioFft.active()||!fmAudioFft.startAttempted()));
+  performance.setFastWaterfallActive(wifi.appFtx().busy()||(fmAudioFftSelected&&fastLiveSelected&&(fmAudioFft.active()||!fmAudioFft.startAttempted())));
   if (fmAudioFftSelected) {
     if(fmAudioFft.active()&&fmAudioFft.liveMode()!=fastLiveSelected)fmAudioFft.exit();
     if (!fmAudioFft.active()&&!fmAudioFft.startAttempted()&&!fmAudioFft.enter(audioCapture,fastLiveSelected))
@@ -2976,7 +3038,7 @@ void loop() {
   }
   wifi.observeAppWaterfall(); // main-loop metadata only, existing FFT unchanged
   const bool waterfallVisible = !menuOpen && ((!appView&&decoderWaterfallSelected) || fmAudioFftSelected);
-  performance.setFastWaterfallActive(fmAudioFftSelected&&fastLiveSelected&&fmAudioFft.active());
+  performance.setFastWaterfallActive(wifi.appFtx().busy()||(fmAudioFftSelected&&fastLiveSelected&&fmAudioFft.active()));
   performance.setWaterfallActive(waterfallVisible||cwSession.spectrum()||rttySession.spectrum()||wefaxDecoder.active()||js8Session.active());
   static char logoCheckedKey[40] = {};
   static bool currentLogoIsLocal = false;
@@ -3014,7 +3076,7 @@ void loop() {
     networkWorkers.clearPendingLogoRequest();
   }
   networkWorkers.update(wifi.connected() && wifi.dataServicesAllowed(),
-                        wifi.networkWorkerStartsAllowed()&&!js8Session.active()&&!pskSession.active()&&!hfAprsSession.active()&&!sstvSession.active()&&!oliviaSession.active()&&!wsprSession.active()&&!feldHellSession.active()&&bleAdhoc.allowsNetworkWorkers()&&(!bleHid.wantsBudget()||remoteReceiverBusy));
+                        wifi.networkWorkerStartsAllowed()&&!wifi.appFtx().busy()&&!js8Session.active()&&!pskSession.active()&&!hfAprsSession.active()&&!sstvSession.active()&&!oliviaSession.active()&&!wsprSession.active()&&!feldHellSession.active()&&bleAdhoc.allowsNetworkWorkers()&&(!bleHid.wantsBudget()||remoteReceiverBusy));
   if (firstLoopDiagnostics) BootDiagnostics::write("[LOOP][TRACE] stationLogoClient.update done");
   const WeatherService::Snapshot currentWeather = weatherService.snapshot();
   static String currentWifiName;
@@ -3155,7 +3217,7 @@ void loop() {
   bleView.hidModel=static_cast<uint8_t>(hidView.model);
   memcpy(bleView.hidAddress,hidView.address,sizeof(bleView.hidAddress));
   if (!bootSplashActive && wifi.appViewActive() && !menuOpen && !quickMenuActive) {
-    display.renderAppView(webReceiver.snapshot(),webReceiver.actualHz(),radio.volume(),webReceiver.busy(),wifi.appWantsFft());
+    display.renderAppView(webReceiver.snapshot(),webReceiver.actualHz(),radio.volume(),webReceiver.busy()||wifi.appFtx().queued(),wifi.appWantsFft(),wifi.appFtx().active());
   } else if (!bootSplashActive) {
     display.endAppView();
     display.render(displaySnapshot,radio.isReady(),wifi.connected(),lastEncoderEvent,encoderEventCount,&stationLogoClient,menuOpen,menuPage,menuSelection,radio.volume(),fmPath,fmEntries,fmCount,fmSelection,fmMode,(fmMode==4?fmEditCursor:fmActionSelection),(fmMode==4?fmEditName:fmSelectedName),fmMessage,sliderAdjustmentActive,eibi.stationName(),eibi.statusText(),eibi.available(),eibi.downloading(),static_cast<uint8_t>(wifi.mode()),currentWifiName.c_str(),currentWifiIp.c_str(),BootDiagnostics::enabled(),&currentWeather, menuPage == 19 ? &frequencyKeypad.view() : nullptr, &currentMoon, &cwView, selectedMemorySlot, memories.count(), scanner.count(), scanner.capacity(), static_cast<uint8_t>(scanner.state()), static_cast<uint8_t>(seeker.state()), scanner.data(), memoryEditActive, memoryEditName, memoryEditCursor, &ftxDecoder, wifi.isOff(), systemClock.synchronized(), &ftxUiState, quickMenuActive, quickMenuSelection, scanBackSelected, selectedMemorySlot < MemoryService::kSlotCount ? &memories.entry(selectedMemorySlot) : nullptr, &wifiNotice, menuPage==MiniOsMenu::kDateTimePage?&dateTimeEditor:nullptr,&layoutState,&programmeMonitorView,&cwTrainerView,&eibiOnAirUiService.view(),&bandMonitorView,bandMonitorPage,&rfSweepView,&bleView,&vfoView,&dualView,&spectrumView,&rttyView,&navtexView,&wefaxView,&js8View,&pskView,&hfAprsView,&sstvView,&oliviaView,&wsprView,&feldHellView);
