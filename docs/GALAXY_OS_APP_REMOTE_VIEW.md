@@ -13,3 +13,14 @@ Stand 27.12.2026, 23:06 MEZ. Andre hat nach dem erfolgreichen App-Spektrumtest a
 
 ## Paket B: Decoder-Anbindung (noch offen)
 Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); nicht einfach aushebeln. Zuerst sichere separate Session-/Datenübergabe und genau einen Decoder nach expliziter Freigabe, anschließend weitere nach Gerätetests. Keine Änderung an geschützten Decoder-DSP/Sampling/Audio-Capture/Slot-Lifecycle-Bereichen ohne gesonderte Zustimmung. Die App darf keine dekodierten Werte oder Empfangsorte erfinden. Die neue Remote-Ansicht ist kein lokaler Menüpunkt und aktiviert keinen Decoder automatisch.
+
+## CI-Verifikation #232 (27.12., 23:26 MEZ)
+- [x] Run 52179568022 vollständig grün, Commit 7c57c206f4b4bf54691eecf7626f9928a56a493d. Pflicht-Hosttests inklusive "App presentation lease and bounded FFT export verified", CPU-Policy, Menü/Locale, Decoder-Kerne und FT8-Gates bestanden. Alle vier Sprach-Images enthalten ESP-App-Deskriptor GALAXY OS 1.1, unter 3,5 MiB (3670016 Byte), CI-SHA256 und Release-Asset-Digest identisch. [Test-Release #232](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/galaxy-os-build-232).
+| Sprache | Bytes | SHA256 |
+|---|---:|---|
+| DE | 2743872 | 08bec193c13a7b05c87d521de1c8e8aa3829d951043cb30f854b93bcb2374bca |
+| EN | 2723168 | d69333608766d1a201affaeab69078e9fb2ed11dd003a3e59bb682315516f782 |
+| IT | 2743712 | dd268f158700dd551604ea0f7335b0fabdf40fe00e5adbcda9acce86332d9696 |
+| RU | 2766336 | 038bd1c9bd9e4643a7cd7dcbe2eeba216f936adaae3ef0977425b8b4adf278ba |
+- [x] DE-BIN und passender geprüfter [App-Preview #7](https://github.com/music4ever2026-collab/Galaxy-OS-App/releases/tag/preview-7) dem Nutzer um 23:27 MEZ gemeinsam geliefert. Nur bestehender DBFM-App-Slot; Main, Recovery, Bootloader und Partitionen unverändert. 
+- [ ] Realer Connect/FFT-/Layout-/Watchdog-Gerätetest offen; keine Decoder-Sitzungsänderungen oder Geräteprüfungen behauptet.
