@@ -24,3 +24,5 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 | RU | 2766336 | 038bd1c9bd9e4643a7cd7dcbe2eeba216f936adaae3ef0977425b8b4adf278ba |
 - [x] DE-BIN und passender geprüfter [App-Preview #7](https://github.com/music4ever2026-collab/Galaxy-OS-App/releases/tag/preview-7) dem Nutzer um 23:27 MEZ gemeinsam geliefert. Nur bestehender DBFM-App-Slot; Main, Recovery, Bootloader und Partitionen unverändert. 
 - [ ] Realer Connect/FFT-/Layout-/Watchdog-Gerätetest offen; keine Decoder-Sitzungsänderungen oder Geräteprüfungen behauptet.
+
+- [x] Echter Gerätetest 27.12.2026, 23:34 MEZ: Andre zeigt die versteckte CONNECTED-Ansicht am ATS Mini mit grünem Rahmen, 92.00 MHz, VHF/FM, Vol 3, RSSI 15 dBuV/SNR 7 dB, AUDIO FFT TO APP. Gestaltung am Gerät ausdrücklich „Perfekt“. Damit Remote-Präsentation und Anzeige der FFT-Anforderung bestätigt; tatsächlich empfangene FFT-Daten in der App, Ton, Rückkehr zum vorherigen Layout, Abbruch/Timeout und Watchdog-Langzeittest damit allein nicht bestätigt. Kein Foto/privates Gerätedetail im Repository.
