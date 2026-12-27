@@ -6,11 +6,13 @@
 #include <WebServer.h>
 #include <Preferences.h>
 #include "../weather/WeatherService.h"
+#include "AppViewSession.h"
 
 class NetworkWorkerCoordinator;
 
 class TcpRemoteService;
 class WebReceiver;
+class FmAudioFftService;
 namespace CwTrainer { class Service; }
 
 class WifiClient {
@@ -42,6 +44,12 @@ public:
   void setNetworkWorkerCoordinator(NetworkWorkerCoordinator* coordinator);
   void setTcpRemoteService(TcpRemoteService* service);
   void setWebReceiver(WebReceiver* receiver){webReceiver_=receiver;}
+  void setAppWaterfallSource(const FmAudioFftService* source){appWaterfallSource_=source;}
+  void prepareAppView(bool allowed);
+  bool appViewActive()const{return appView_.active(millis());}
+  bool appWantsFft()const{return appView_.fft(millis());}
+  void endAppView(){appView_.clear();}
+  void observeAppWaterfall();
   void update(bool timeSynchronized = false);
   bool connected() const;
   bool setupAccessPointActive() const { return apActive_; }
@@ -65,6 +73,11 @@ private:
   CwTrainer::Service* cwTrainer_ = nullptr;
   TcpRemoteService* tcpRemoteService_ = nullptr;
   WebReceiver* webReceiver_=nullptr;
+  const FmAudioFftService* appWaterfallSource_=nullptr;
+  AppViewSession appView_;
+  AppWaterfallExport appExport_;
+  bool appViewAllowed_=false;
+  uint32_t appLastFftReply_=0;
   struct Login {char user[33]={};char password[65]={};} login_;
   uint8_t activeNetwork_ = 0;
   wl_status_t lastStatus_ = WL_IDLE_STATUS;
@@ -117,6 +130,8 @@ private:
   void handleWebCommand(uint8_t kind);
   void handleWebTuneStatus();
   void handleWebRds();
+  void handleAppView(bool write);
+  void handleAppWaterfall();
   void handleWebMemories();
   void handleMemoryData();
   void handleMemorySave();

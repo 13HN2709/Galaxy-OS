@@ -1,0 +1,49 @@
+#include "../src/network/AppViewSession.h"
+#include <cassert>
+#include <cstdio>
+
+int main(){
+    const char* a="0123456789abcdef0123456789abcdef";
+    const char* b="fedcba9876543210fedcba9876543210";
+    AppViewSession lease;
+    assert(!lease.start(a,false,100));
+    assert(!lease.start("short",true,100));
+    assert(lease.start(a,true,100));
+    assert(lease.owns(a,100)&&!lease.fft(100));
+    assert(!lease.start(b,true,200)&&!lease.touch(b,true,200));
+    assert(lease.touch(a,true,300)&&lease.fft(300));
+    assert(lease.active(12299)&&!lease.active(12300));
+    lease.tick(true,12300);
+    assert(!lease.touch(a,true,12301));
+    assert(lease.start(b,true,12302));
+    lease.stop(a,12303);
+    assert(lease.owns(b,12303));
+    lease.tick(false,12304);
+    assert(!lease.active(12304));
+    assert(lease.start(a,true,UINT32_MAX-100));
+    assert(lease.active(100));
+    lease.stop(a,100);
+    assert(!lease.active(100));
+    AppWaterfallExport out;
+    out.observe(true,95400000,0,50,100);
+    const auto epoch=out.epoch();
+    out.observe(true,95400000,0,56,300);
+    assert(out.rows(95400000,0,56,64,300)==0);
+    out.observe(true,95400000,0,58,330);
+    assert(out.rows(95400000,0,58,64,330)==2);
+    out.observe(true,95400000,0,100,800);
+    assert(out.rows(95400000,0,100,64,800)==12);
+    assert(out.rows(95400000,0,100,4,800)==4);
+    assert(out.rows(95500000,0,100,64,800)==0);
+    assert(out.rows(95400000,0,100,64,1801)==0);
+    out.observe(true,95500000,0,101,900);
+    assert(out.epoch()!=epoch&&out.rows(95500000,0,101,64,900)==0);
+    out.observe(false,0,0,0,901);
+    assert(out.rows(95500000,0,101,64,902)==0);
+    out.observe(true,95500000,0,1,1000);
+    out.observe(true,95500000,0,9,1300);
+    assert(out.rows(95500000,0,9,64,1300)==8);
+    out.observe(true,95500000,0,2,1400);
+    assert(out.rows(95500000,0,2,64,1400)==0);
+    std::puts("App presentation lease and bounded FFT export verified");
+}

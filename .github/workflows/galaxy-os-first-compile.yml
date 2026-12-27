@@ -36,6 +36,12 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -pedantic -I firmware/galaxy-os/tests/performance_stubs firmware/galaxy-os/tests/performance_policy_host_test.cpp firmware/galaxy-os/src/system/PerformanceManager.cpp -o "$RUNNER_TEMP/performance-policy-host"
           "$RUNNER_TEMP/performance-policy-host"
 
+      - name: Check app view lease and read-only FFT export
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic firmware/galaxy-os/tests/app_view_session_host_test.cpp -o "$RUNNER_TEMP/app-view-session-host"
+          "$RUNNER_TEMP/app-view-session-host"
+
       - name: Validate menu translations and invariant routing for DE EN IT RU
         run: |
           set -euo pipefail

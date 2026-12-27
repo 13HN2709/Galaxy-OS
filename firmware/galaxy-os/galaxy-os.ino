@@ -1386,6 +1386,7 @@ void setup() {
   webReceiver.begin(radio,memories,display,settingsStore,systemClock);
   webReceiver.setSplash(GALAXY_OS_BOOT_PNG,GALAXY_OS_BOOT_PNG_LEN);
   wifi.setWebReceiver(&webReceiver);
+  wifi.setAppWaterfallSource(&fmAudioFft);
   BootDiagnostics::printf("[BOOT][STAGE] before wifi.begin free_heap=%u max_block=%u", static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMaxAllocHeap()));
   wifi.begin();
   MemoryManager::logStage("WIFI_INIT_DONE");
@@ -1425,6 +1426,9 @@ void loop() {
   bool remoteReceiverBusy=bootSplashActive||!programmeMonitorAllowed()||rfSweep.ownsRadio()||manualRadioOwned()||cwTrainer.active()||webReceiver.busy();
   tcpRemote.setReceiverBusy(remoteReceiverBusy);
   performance.setFastWaterfallNetworkActive(!wifi.isOff()||wifi.modeTransitionPending());
+  const bool appViewAllowed=!bootSplashActive&&!menuOpen&&!quickMenuActive&&
+    manualProgramAllowed()&&!manualRadioOwned()&&!rfSweep.active()&&!eibi.downloading()&&!eibiDownloadPending;
+  wifi.prepareAppView(appViewAllowed);
   wifi.update(systemClock.synchronized());
   const bool webAllowed=!bootSplashActive&&!menuOpen&&!quickMenuActive&&manualProgramAllowed()&&!manualRadioOwned()&&!rfSweep.active()&&!eibi.downloading()&&!eibiDownloadPending;
   static bool webLock=false;
@@ -1486,6 +1490,7 @@ void loop() {
   bool bootSplashReleasedThisLoop = false;
   while (encoder.poll(inputEvent)) {
     ++encoderEventCount;
+    wifi.endAppView(); // local encoder immediately takes back the normal display
     if(trainerClosedThisLoop)continue;
     if(webReceiver.busy()){if(inputEvent.type==EncoderEventType::LongPress)webReceiver.cancel();continue;}
     if (bootSplashActive || bootSplashReleasedThisLoop) {
@@ -2950,8 +2955,10 @@ void loop() {
   const bool decoderWaterfallSelected=effectiveLayout==AtsLayouts::Waterfall;
   // Independent visualization subscriber, never a decoder/menu. Live mode
   // owns its small PSRAM history only while selected and audio is available.
-  const bool fastLiveSelected=effectiveLayout==AtsLayouts::LiveWaterfallTest;
-  const bool fmAudioFftSelected=!webReceiver.busy()&&!menuOpen&&!ftxDecoder.active()&&!cwSession.active()&&!rttySession.active()&&!navtexSession.active()&&!wefaxSession.active()&&!js8Session.active()&&!pskSession.active()&&!hfAprsSession.active()&&!sstvSession.active()&&!oliviaSession.active()&&!wsprSession.active()&&!feldHellSession.active()&&!pendingFtxStart.active&&(effectiveLayout==AtsLayouts::NeonBars||fastLiveSelected);
+  const bool appView=wifi.appViewActive()&&!menuOpen&&!quickMenuActive;
+  // In the hidden view, run the existing visualizer only on app demand.
+  const bool fastLiveSelected=appView?wifi.appWantsFft():effectiveLayout==AtsLayouts::LiveWaterfallTest;
+  const bool fmAudioFftSelected=!webReceiver.busy()&&!menuOpen&&!ftxDecoder.active()&&!cwSession.active()&&!rttySession.active()&&!navtexSession.active()&&!wefaxSession.active()&&!js8Session.active()&&!pskSession.active()&&!hfAprsSession.active()&&!sstvSession.active()&&!oliviaSession.active()&&!wsprSession.active()&&!feldHellSession.active()&&!pendingFtxStart.active&&(appView?fastLiveSelected:(effectiveLayout==AtsLayouts::NeonBars||fastLiveSelected));
   // A decoder may have restored Wi-Fi earlier in this same loop. Apply
   // the visualizer clock guard before starting its existing capture task.
   performance.setFastWaterfallNetworkActive(!wifi.isOff()||wifi.modeTransitionPending());
@@ -2967,13 +2974,14 @@ void loop() {
   } else {
     fmAudioFft.exit();
   }
-  const bool waterfallVisible = !menuOpen && (decoderWaterfallSelected || fmAudioFftSelected);
+  wifi.observeAppWaterfall(); // main-loop metadata only, existing FFT unchanged
+  const bool waterfallVisible = !menuOpen && ((!appView&&decoderWaterfallSelected) || fmAudioFftSelected);
   performance.setFastWaterfallActive(fmAudioFftSelected&&fastLiveSelected&&fmAudioFft.active());
   performance.setWaterfallActive(waterfallVisible||cwSession.spectrum()||rttySession.spectrum()||wefaxDecoder.active()||js8Session.active());
   static char logoCheckedKey[40] = {};
   static bool currentLogoIsLocal = false;
   static bool stationLogoLayoutActive = false;
-  const bool keepStationLogo=effectiveLayout==AtsLayouts::DAB&&currentSnapshot.modulation==RadioModulation::FM;
+  const bool keepStationLogo=!appView&&effectiveLayout==AtsLayouts::DAB&&currentSnapshot.modulation==RadioModulation::FM;
   if (stationLogoLayoutActive != keepStationLogo) {
     if (stationLogoClient.setLayoutActive(keepStationLogo))
       stationLogoLayoutActive = keepStationLogo;
@@ -3146,7 +3154,10 @@ void loop() {
   bleView.hidState=static_cast<uint8_t>(bleModePending&&bleMode==2?BleHidService::State::Waiting:hidView.state);
   bleView.hidModel=static_cast<uint8_t>(hidView.model);
   memcpy(bleView.hidAddress,hidView.address,sizeof(bleView.hidAddress));
-  if (!bootSplashActive) {
+  if (!bootSplashActive && wifi.appViewActive() && !menuOpen && !quickMenuActive) {
+    display.renderAppView(webReceiver.snapshot(),webReceiver.actualHz(),radio.volume(),webReceiver.busy(),wifi.appWantsFft());
+  } else if (!bootSplashActive) {
+    display.endAppView();
     display.render(displaySnapshot,radio.isReady(),wifi.connected(),lastEncoderEvent,encoderEventCount,&stationLogoClient,menuOpen,menuPage,menuSelection,radio.volume(),fmPath,fmEntries,fmCount,fmSelection,fmMode,(fmMode==4?fmEditCursor:fmActionSelection),(fmMode==4?fmEditName:fmSelectedName),fmMessage,sliderAdjustmentActive,eibi.stationName(),eibi.statusText(),eibi.available(),eibi.downloading(),static_cast<uint8_t>(wifi.mode()),currentWifiName.c_str(),currentWifiIp.c_str(),BootDiagnostics::enabled(),&currentWeather, menuPage == 19 ? &frequencyKeypad.view() : nullptr, &currentMoon, &cwView, selectedMemorySlot, memories.count(), scanner.count(), scanner.capacity(), static_cast<uint8_t>(scanner.state()), static_cast<uint8_t>(seeker.state()), scanner.data(), memoryEditActive, memoryEditName, memoryEditCursor, &ftxDecoder, wifi.isOff(), systemClock.synchronized(), &ftxUiState, quickMenuActive, quickMenuSelection, scanBackSelected, selectedMemorySlot < MemoryService::kSlotCount ? &memories.entry(selectedMemorySlot) : nullptr, &wifiNotice, menuPage==MiniOsMenu::kDateTimePage?&dateTimeEditor:nullptr,&layoutState,&programmeMonitorView,&cwTrainerView,&eibiOnAirUiService.view(),&bandMonitorView,bandMonitorPage,&rfSweepView,&bleView,&vfoView,&dualView,&spectrumView,&rttyView,&navtexView,&wefaxView,&js8View,&pskView,&hfAprsView,&sstvView,&oliviaView,&wsprView,&feldHellView);
   }
   if(!menuOpen || menuPage != 6) fmReleaseEntries();

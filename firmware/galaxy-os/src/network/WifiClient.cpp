@@ -4,6 +4,7 @@
 #include <ESPmDNS.h>
 #include "TcpRemoteService.h"
 #include "WebReceiver.h"
+#include "../audio/FmAudioFftService.h"
 #include "GalaxyWebRender.h"
 #include "../display/RdsViewOptions.h"
 #include <esp_app_desc.h>
@@ -296,8 +297,8 @@ void WifiClient::startWebServer() {
   if (serverStarted_) return;
   BootDiagnostics::printf("[WIFI][WEB] preparing routes free_heap=%u", static_cast<unsigned>(ESP.getFreeHeap()));
   if (!routesRegistered_) {
-    const char* headers[]={"Origin","Range"};
-    server_.collectHeaders(headers,2);
+    const char* headers[]={"Origin","Range","X-Galaxy-App-Session","X-Galaxy-App-FFT"};
+    server_.collectHeaders(headers,4);
     server_.on("/", HTTP_GET, [this]() { handleRoot(); });
     server_.on("/config", HTTP_GET, [this]() { handleConfig(); });
     server_.on("/setconfig", HTTP_POST, [this]() { handleConfigSave(); });
@@ -307,6 +308,9 @@ void WifiClient::startWebServer() {
     server_.on("/wifi/status", HTTP_GET, [this]() { if(webGuard())handleStatus(); });
     server_.on("/weather/save", HTTP_POST, [this]() { if(webGuard(true))handleWeatherSave(); });
     server_.on("/rds.json",HTTP_GET,[this](){handleWebRds();});
+    server_.on("/app/session",HTTP_POST,[this](){handleAppView(true);});
+    server_.on("/app/session.json",HTTP_GET,[this](){handleAppView(false);});
+    server_.on("/app/waterfall.json",HTTP_GET,[this](){handleAppWaterfall();});
     server_.on("/memories.json",HTTP_GET,[this](){handleWebMemories();});
     server_.on("/radio/tune-status.json",HTTP_GET,[this](){handleWebTuneStatus();});
     server_.on("/radio/tune",HTTP_POST,[this](){handleWebCommand(0);});
@@ -390,7 +394,79 @@ bool WifiClient::webGuard(bool write){
       server_.send(403,"application/json",String("{\"message\":\"")+GalaxyWeb::json(GalaxyLocale::WebText::LocalAddress)+"\"}");return false;
     }
   }
+  // A verified, explicitly opened app lease can be refreshed via its
+  // existing radio requests, including during a long finite spectrum sweep.
+  if(appViewAllowed_&&appView_.active(millis())&&server_.hasHeader("X-Galaxy-App-Session")){
+    const String token=server_.header("X-Galaxy-App-Session");
+    appView_.touch(token.c_str(),server_.header("X-Galaxy-App-FFT")=="1",millis());
+  }
   return true;
+}
+void WifiClient::prepareAppView(bool allowed){
+  appViewAllowed_=allowed&&cwTrainerNetworkAvailable();
+  appView_.tick(appViewAllowed_,millis());
+}
+void WifiClient::observeAppWaterfall(){
+  const auto* hist=appView_.fft(millis())&&appWaterfallSource_?appWaterfallSource_->liveHistory():nullptr;
+  const bool ready=hist&&webReceiver_&&!webReceiver_->busy();
+  appExport_.observe(ready,ready?webReceiver_->actualHz():0,
+    ready?WebReceiver::atsMode(webReceiver_->snapshot().modulation):0,
+    ready?hist->generation:0,millis());
+}
+void WifiClient::handleAppView(bool write){
+  // Use the existing local Host/Origin/auth guard even for presentation reads.
+  if(!webGuard(true))return;
+  const String token=server_.header("X-Galaxy-App-Session");
+  const uint32_t now=millis();
+  if(!AppViewSession::valid(token.c_str())){server_.send(422,"application/json","{\"version\":1,\"active\":false}");return;}
+  if(write){
+    const String action=server_.arg("action");
+    if(action=="start"){
+      if(!appView_.start(token.c_str(),appViewAllowed_&&webReceiver_&&webReceiver_->canQueue(),now)){
+        server_.send(409,"application/json","{\"version\":1,\"active\":false}");return;
+      }
+    }else if(action=="stop")appView_.stop(token.c_str(),now);
+    else {server_.send(422,"application/json","{\"version\":1,\"active\":false}");return;}
+  }
+  server_.sendHeader("Cache-Control","no-store");
+  server_.send(200,"application/json",appView_.owns(token.c_str(),millis())?
+    "{\"version\":1,\"active\":true}":"{\"version\":1,\"active\":false}");
+}
+void WifiClient::handleAppWaterfall(){
+  if(!webGuard(true))return;
+  const uint32_t now=millis();
+  const String token=server_.header("X-Galaxy-App-Session");
+  server_.sendHeader("Cache-Control","no-store");
+  if(!appView_.owns(token.c_str(),now)||!appView_.fft(now)){
+    server_.send(409,"application/json","{\"version\":1,\"ready\":false}");return;
+  }
+  const auto* hist=appWaterfallSource_?appWaterfallSource_->liveHistory():nullptr;
+  const bool candidate=hist&&webReceiver_&&!webReceiver_->busy();
+  const uint32_t hz=candidate?webReceiver_->actualHz():0;
+  const uint8_t mode=candidate?WebReceiver::atsMode(webReceiver_->snapshot().modulation):0;
+  const uint8_t count=candidate?appExport_.rows(hz,mode,hist->generation,hist->count,now):0;
+  if(!count){server_.send(200,"application/json","{\"version\":1,\"ready\":false}");return;}
+  if(appLastFftReply_&&now-appLastFftReply_<300){
+    server_.send(429,"application/json","{\"version\":1,\"ready\":false}");return;
+  }
+  appLastFftReply_=now;
+  // Stream only bounded ASCII hex from already computed rows, oldest first;
+  // no new sample task/FFT, heap history copy or RF scan. Main task owns History.
+  char prefix[240];
+  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"ready\":true,\"epoch\":%lu,\"generation\":%lu,\"hz\":%lu,\"mode\":%u,\"bins\":256,\"sample_rate\":4000,\"fft_size\":512,\"rows\":%u,\"data\":\"",
+    (unsigned long)appExport_.epoch(),(unsigned long)hist->generation,(unsigned long)hz,(unsigned)mode,(unsigned)count);
+  server_.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server_.send(200,"application/json","");
+  server_.sendContent(prefix);
+  constexpr char hex[]="0123456789abcdef";
+  char row[LiveWaterfall::kBins*2+1];row[sizeof(row)-1]=0;
+  for(uint8_t age=count;age>0&&server_.client().connected();--age){
+    const uint8_t* src=hist->newest(age-1);
+    if(!src)break;
+    for(size_t b=0;b<LiveWaterfall::kBins;++b){row[2*b]=hex[src[b]>>4];row[2*b+1]=hex[src[b]&15];}
+    server_.sendContent(row,sizeof(row)-1);
+  }
+  server_.sendContent("\"}");server_.sendContent("",0);
 }
 void WifiClient::handleRoot(){
   if(!webGuard())return;

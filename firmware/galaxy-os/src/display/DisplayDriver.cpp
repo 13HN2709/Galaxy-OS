@@ -1908,6 +1908,45 @@ void DisplayDriver::setLayout(uint8_t mode) {
   Serial.printf("[DISPLAY] common ATS layout index=%u\n",static_cast<unsigned>(layout_));
 }
 
+// Isolated, non-selectable remote presentation. No persisted layout changes.
+void DisplayDriver::renderAppView(const RadioSnapshot& s,uint32_t hz,uint8_t volume,bool busy,bool fft){
+  if(!ready_)return;
+  const uint32_t now=millis();
+  if(appViewVisible_&&now-appViewDrawMs_<500)return;
+  appViewVisible_=true;appViewDrawMs_=now;
+  const uint16_t bg=0x0043,blue=0x03BF,cyan=0x07FF,green=0x07E0,muted=0xAD75;
+  char frequency[24],details[64],levels[64];
+  const bool fm=s.modulation==RadioModulation::FM;
+  if(fm)snprintf(frequency,sizeof(frequency),"%lu.%02lu",(unsigned long)(hz/1000000),(unsigned long)((hz/10000)%100));
+  else snprintf(frequency,sizeof(frequency),"%lu.%03lu",(unsigned long)(hz/1000),(unsigned long)(hz%1000));
+  const char* mode=s.modulation==RadioModulation::FM?"FM":s.modulation==RadioModulation::AM?"AM":s.modulation==RadioModulation::USB?"USB":"LSB";
+  snprintf(details,sizeof(details),"%s  |  %s  |  VOL %u",s.bandName,mode,(unsigned)volume);
+  if(s.rssi>=0&&s.snr>=0)snprintf(levels,sizeof(levels),"RSSI %d dBuV  |  SNR %d dB",s.rssi,s.snr);
+  else snprintf(levels,sizeof(levels),"RSSI --  |  SNR --");
+  auto paint=[&](auto& c){
+    const int width=c.width(),height=c.height();
+    c.fillScreen(bg);c.drawRoundRect(3,3,width-6,height-6,7,blue);
+    c.setTextDatum(TL_DATUM);c.setFont(&lgfx::fonts::FreeSansBold9pt7b);c.setTextColor(cyan,bg);
+    c.drawString("GALAXY OS",12,12);
+    c.drawRoundRect(width-118,9,106,23,4,green);
+    c.setTextDatum(MC_DATUM);c.setFont(&lgfx::fonts::Font2);c.setTextColor(green,bg);
+    c.drawString("CONNECTED",width-65,20);
+    c.drawFastHLine(12,40,width-24,blue);
+    c.setFont(&lgfx::fonts::FreeSansBold18pt7b);c.setTextColor(cyan,bg);
+    c.drawString(frequency,width/2,69);
+    c.setFont(&lgfx::fonts::Font2);c.setTextColor(muted,bg);c.drawString(fm?"MHz":"kHz",width/2,96);
+    c.setTextColor(WHITE,bg);c.drawString(details,width/2,116);c.drawString(levels,width/2,136);
+    c.setTextColor(green,bg);c.drawString(busy?"RADIO BUSY":fft?"AUDIO FFT TO APP":"APP REMOTE  |  RX",width/2,154);
+    c.setTextDatum(TL_DATUM);
+  };
+  if(useSprite_){paint(sprite_);sprite_.pushSprite(0,0);}else paint(device_);
+}
+void DisplayDriver::endAppView(){
+  if(!appViewVisible_)return;
+  appViewVisible_=false;lastGeneration_=UINT32_MAX;lastDrawMs_=0;
+  lastMenuOpen_=true;lastMenuPage_=0xFF;lastOverlayPage_=0;haveStationRow_=false;haveRadioTextRow_=false;
+}
+
 void DisplayDriver::render(const RadioSnapshot& s,bool radioReady,bool wifiConnected,
                            const char* lastInputEvent,uint32_t inputEventCount,
                            StationLogoClient* logoClient, bool menuOpen,
