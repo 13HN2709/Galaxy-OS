@@ -79,6 +79,12 @@ void PerformanceManager::setFastWaterfallActive(bool active) {
   fastWaterfallActive_=active;applyPolicy();
 }
 
+void PerformanceManager::setFastWaterfallNetworkActive(bool active) {
+  if(fastWaterfallNetworkActive_==active)return;
+  fastWaterfallNetworkActive_=active;
+  if(fastWaterfallActive_)applyPolicy();
+}
+
 bool PerformanceManager::setFastWaterfallClock(uint8_t mhz) {
   if(mhz!=80&&mhz!=160&&mhz!=240)return false;
   if(fastWaterfallClockMHz_==mhz)return true;
@@ -101,7 +107,12 @@ void PerformanceManager::applyPolicy() {
   uint32_t targetMHz = autoClockMHz_ ? autoClockMHz_ : 240;
   // User's independent live-waterfall speed; leaving the layout restores
   // the existing waterfall/profile/lease policy.
-  if (fastWaterfallActive_) targetMHz = fastWaterfallClockMHz_;
+  if (fastWaterfallActive_) {
+    // Keep the saved choice intact. Wi-Fi setup, STA or AP may overlap
+    // the live visualization; reserve 160 MHz while the network is active.
+    targetMHz = fastWaterfallNetworkActive_ && fastWaterfallClockMHz_ < 160
+      ? 160 : fastWaterfallClockMHz_;
+  }
   else if (waterfallActive_) targetMHz = 160;
   else {
     switch (selectedProfile_) {

@@ -1424,6 +1424,7 @@ void loop() {
   }
   bool remoteReceiverBusy=bootSplashActive||!programmeMonitorAllowed()||rfSweep.ownsRadio()||manualRadioOwned()||cwTrainer.active()||webReceiver.busy();
   tcpRemote.setReceiverBusy(remoteReceiverBusy);
+  performance.setFastWaterfallNetworkActive(!wifi.isOff()||wifi.modeTransitionPending());
   wifi.update(systemClock.synchronized());
   const bool webAllowed=!bootSplashActive&&!menuOpen&&!quickMenuActive&&manualProgramAllowed()&&!manualRadioOwned()&&!rfSweep.active()&&!eibi.downloading()&&!eibiDownloadPending;
   static bool webLock=false;
@@ -2951,6 +2952,10 @@ void loop() {
   // owns its small PSRAM history only while selected and audio is available.
   const bool fastLiveSelected=effectiveLayout==AtsLayouts::LiveWaterfallTest;
   const bool fmAudioFftSelected=!webReceiver.busy()&&!menuOpen&&!ftxDecoder.active()&&!cwSession.active()&&!rttySession.active()&&!navtexSession.active()&&!wefaxSession.active()&&!js8Session.active()&&!pskSession.active()&&!hfAprsSession.active()&&!sstvSession.active()&&!oliviaSession.active()&&!wsprSession.active()&&!feldHellSession.active()&&!pendingFtxStart.active&&(effectiveLayout==AtsLayouts::NeonBars||fastLiveSelected);
+  // A decoder may have restored Wi-Fi earlier in this same loop. Apply
+  // the visualizer clock guard before starting its existing capture task.
+  performance.setFastWaterfallNetworkActive(!wifi.isOff()||wifi.modeTransitionPending());
+  performance.setFastWaterfallActive(fmAudioFftSelected&&fastLiveSelected&&(fmAudioFft.active()||!fmAudioFft.startAttempted()));
   if (fmAudioFftSelected) {
     if(fmAudioFft.active()&&fmAudioFft.liveMode()!=fastLiveSelected)fmAudioFft.exit();
     if (!fmAudioFft.active()&&!fmAudioFft.startAttempted()&&!fmAudioFft.enter(audioCapture,fastLiveSelected))

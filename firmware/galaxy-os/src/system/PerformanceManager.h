@@ -34,6 +34,7 @@ public:
   void release(PerformanceReason reason);
   void setWaterfallActive(bool active);
   void setFastWaterfallActive(bool active);
+  void setFastWaterfallNetworkActive(bool active);
   bool setFastWaterfallClock(uint8_t mhz);
   uint8_t fastWaterfallClock() const { return fastWaterfallClockMHz_; }
   bool waterfallActive() const { return waterfallActive_; }
@@ -47,6 +48,7 @@ private:
   CpuProfile selectedProfile_ = CpuProfile::Auto;
   bool waterfallActive_ = false;
   bool fastWaterfallActive_ = false;
+  bool fastWaterfallNetworkActive_ = false;
   uint8_t fastWaterfallClockMHz_ = 80;
   uint32_t autoClockMHz_ = 0;
   Lease leases_[static_cast<uint8_t>(PerformanceReason::Count)]{};

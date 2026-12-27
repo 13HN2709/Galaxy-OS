@@ -30,6 +30,12 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -pedantic firmware/galaxy-os/tests/menu_model_host_tests.cpp -o "$RUNNER_TEMP/menu-model-tests"
           "$RUNNER_TEMP/menu-model-tests"
 
+      - name: Check adaptive live waterfall CPU policy
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -I firmware/galaxy-os/tests/performance_stubs firmware/galaxy-os/tests/performance_policy_host_test.cpp firmware/galaxy-os/src/system/PerformanceManager.cpp -o "$RUNNER_TEMP/performance-policy-host"
+          "$RUNNER_TEMP/performance-policy-host"
+
       - name: Validate menu translations and invariant routing for DE EN IT RU
         run: |
           set -euo pipefail
