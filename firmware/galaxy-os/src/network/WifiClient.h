@@ -25,6 +25,7 @@ class RttyService;
 class NavtexService;
 class FeldHellService;
 class SstvService;
+class WefaxService;
 namespace NavtexSession { class Controller; }
 struct FtxUiState;
 namespace CwTrainer { class Service; }
@@ -72,6 +73,7 @@ public:
   void setAppWsprSource(const WsprService* source){appWsprSource_=source;}
   void setAppCwRttySources(const CwDecoderService* cw,const RttyService* rtty){appCwSource_=cw;appRttySource_=rtty;}
   void setAppNavtexSource(const NavtexService* source,const NavtexSession::Controller* controller){appNavtexSource_=source;appNavtexController_=controller;}
+  void setAppWefaxSource(WefaxService* source){appWefaxSource_=source;}
   void setAppSstvSource(SstvService* source){appSstvSource_=source;}
   void setAppFeldHellSource(const FeldHellService* source){appFeldHellSource_=source;}
   AppFtxSession& appFtx(){return appFtx_;}
@@ -111,6 +113,7 @@ private:
   const CwDecoderService* appCwSource_=nullptr;
   const RttyService* appRttySource_=nullptr;
   const NavtexService* appNavtexSource_=nullptr;
+  WefaxService* appWefaxSource_=nullptr;
   SstvService* appSstvSource_=nullptr;
   const FeldHellService* appFeldHellSource_=nullptr;
   const NavtexSession::Controller* appNavtexController_=nullptr;
@@ -175,6 +178,7 @@ private:
   void handleAppFtx(bool write);
   void handleAppFtxWaterfall();
   void handleAppSstvRows();
+  void handleAppWefaxRows();
   void handleWebMemories();
   void handleMemoryData();
   void handleMemorySave();

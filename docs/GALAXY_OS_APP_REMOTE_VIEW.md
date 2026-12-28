@@ -126,3 +126,12 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 - [x] Exact seven existing presets (four LSB, three USB); remote Robot36 `SSTV`, Martin M1 `SSTV_M1`. Explicit app-owner-only WLAN admission, original dedicated receiver, sample timing/decoder/gap handling unchanged.
 - [x] Existing stop/lease/encoder retirement and volume restoration; no FFT. Status exposes actual row count, generation, mode, state, offset and gaps. `GET /app/sstv-row.json?generation=N&row=N`: owner/auth, complete generation only; max four RGB565 rows, bounded row buffer; no extra image allocation, no file access. Generation mismatch/lock failure rejects transfer, not fake pixels.
 - [ ] CI and actual reception/transfer/volume/stop/lease-loss tests on Mini. Existing WLAN timing may produce partial images; no claim of hardware success.
+
+## WEFAX (Dev #246)
+- [x] All 16 exact existing USB dials including fractional BFO. Existing WEFAX receiver (IOC 576, 120 LPM, 904 gray pixels per row) with explicit app-only WLAN admission, original sampling, DSP, 6-kHz worker and #237 safeguard unchanged. Existing manual image start/end via owner-guarded explicit commands, volume/lease/stop/restore.
+- [x] Published actual state, revision, current image start, retained bounds, dropped raster rows, offset and slant. No audio-gap count claimed. Only stopped image snapshot; can contain partial/truncated reception. Eight actual gray rows per read, revision/bounds/current stopped state checked under existing nonblocking lock; no additional whole image or new storage writes at Mini. Avoid stale/mixed rows. App validates and stores PNG locally on request.
+- [ ] CI, real device reception, manual/automatic completion, WLAN stability, truncation, download, stop/lease and volume tests. No CI or host tests imply RF acceptance.
+
+### Decoder integration handoff
+- [x] Code integration on Dev: FT8 Original/FFT, FT4 Original, JS8 NORMAL, PSK31/63/125, Olivia/Contestia 8/250, HF APRS, WSPR, CW, RTTY, NAVTEX, Feld-Hell, SSTV Robot36/Martin M1, WEFAX. Firmware still owns all actual demodulation/decoding; app does not fetch live FFT/waterfall.
+- [ ] Final CI release verification and hardware acceptance. Test reconnect, stop and lease with no unintended decoder restart; all decoded records/rasters must originate from Mini. No claim that all modes have been heard on the physical user's antenna. FT4 transfer/receive and intermittent watchdog symptoms remain unconfirmed. Verify final firmware + app pair, not every intermediate preview.

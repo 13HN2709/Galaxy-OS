@@ -17,6 +17,7 @@
 #include "../digital/navtex/NavtexSession.h"
 #include "../digital/hell/FeldHellService.h"
 #include "../digital/sstv/SstvService.h"
+#include "../digital/wefax/WefaxService.h"
 #include "../system/MemoryManager.h"
 #include <mbedtls/base64.h>
 #include <math.h>
@@ -329,6 +330,7 @@ void WifiClient::startWebServer() {
     server_.on("/app/ft8",HTTP_POST,[this](){handleAppFtx(true);});
     server_.on("/app/ft8.json",HTTP_GET,[this](){handleAppFtx(false);});
     server_.on("/app/sstv-row.json",HTTP_GET,[this](){handleAppSstvRows();});
+    server_.on("/app/wefax-row.json",HTTP_GET,[this](){handleAppWefaxRows();});
     server_.on("/app/ft8-waterfall.json",HTTP_GET,[this](){handleAppFtxWaterfall();});
     server_.on("/memories.json",HTTP_GET,[this](){handleWebMemories();});
     server_.on("/radio/tune-status.json",HTTP_GET,[this](){handleWebTuneStatus();});
@@ -487,6 +489,38 @@ void WifiClient::handleAppWaterfall(){
   }
   server_.sendContent("\"}");server_.sendContent("",0);
 }
+void WifiClient::handleAppWefaxRows(){
+  if(!webGuard(true))return;
+  server_.sendHeader("Cache-Control","no-store");
+  const String token=server_.header("X-Galaxy-App-Session");
+  if(!appView_.owns(token.c_str(),millis())||!appFtx_.active()||!appFtx_.fax()||appFtx_.stopWanted()||!appWefaxSource_||!appWefaxSource_->active()){
+    server_.send(409,"application/json","{\"version\":1,\"valid\":false}");return;
+  }
+  uint32_t revision=0,first=0,end=0,row=0;
+  const auto status=appWefaxSource_->status();
+  const auto actualFirst=status.imageStartRow>status.oldestRow?status.imageStartRow:status.oldestRow;
+  if(!GalaxyWeb::number(server_.arg("revision"),revision)||!GalaxyWeb::number(server_.arg("first"),first)||
+     !GalaxyWeb::number(server_.arg("end"),end)||!GalaxyWeb::number(server_.arg("row"),row)||
+     status.state!=wefax::WAIT||status.revision!=revision||first!=actualFirst||end!=status.totalRows||
+     end<=first||end-first>WefaxService::kRowsKept||row<first||row>=end){
+    server_.send(409,"application/json","{\"version\":1,\"valid\":false}");return;
+  }
+  // Existing stopped raster; maximum eight original grayscale rows per
+  // request, no new capture, rendering, filesystem operation or image copy.
+  const unsigned count=end-row<8?end-row:8;
+  static uint8_t pixels[wefax::WIDTH];
+  static char hex[wefax::WIDTH*2+1];
+  constexpr char digits[]="0123456789abcdef";
+  char prefix[160];snprintf(prefix,sizeof(prefix),"{\"version\":1,\"revision\":%lu,\"first\":%lu,\"end\":%lu,\"row\":%lu,\"count\":%u,\"hex\":\"",(unsigned long)revision,(unsigned long)first,(unsigned long)end,(unsigned long)row,count);
+  server_.setContentLength(CONTENT_LENGTH_UNKNOWN);server_.send(200,"application/json","");server_.sendContent(prefix);
+  bool valid=true;
+  for(unsigned i=0;i<count;++i){
+    if(!server_.client().connected()||!appWefaxSource_->copySnapshotRow(revision,first,end,row+i,pixels,sizeof(pixels))){valid=false;break;}
+    for(unsigned x=0;x<wefax::WIDTH;++x){const uint8_t v=pixels[x];hex[x*2]=digits[v>>4];hex[x*2+1]=digits[v&15];}
+    hex[sizeof(hex)-1]=0;server_.sendContent(hex,sizeof(hex)-1);
+  }
+  server_.sendContent(valid?"\",\"valid\":true}":"\",\"valid\":false}");server_.sendContent("",0);
+}
 void WifiClient::handleAppSstvRows(){
   if(!webGuard(true))return;
   server_.sendHeader("Cache-Control","no-store");
@@ -533,12 +567,12 @@ void WifiClient::handleAppFtx(bool write){
       const uint8_t psk=mode=="PSK31"?31:mode=="PSK63"?63:mode=="PSK125"?125:0;
       const uint8_t olivia=mode=="OLIVIA"?1:mode=="CONTESTIA"?2:0;
       const bool aprs=mode=="HFAPRS",wspr=mode=="WSPR";
-      const uint8_t legacyText=mode=="CW"?1:mode=="RTTY"?2:mode=="NAVTEX"?3:mode=="FELDHELL"?4:mode=="SSTV"?5:mode=="SSTV_M1"?6:0;
-      if(!GalaxyWeb::number(server_.arg("freq"),hz)||(engine!="original"&&engine!="fft")||(mode!="FT8"&&!ft4&&!js8&&!psk&&!olivia&&!aprs&&!wspr&&!legacyText)||((ft4||js8||psk||olivia||aprs||wspr||legacyText)&&engine!="original")||(js8&&!appJs8Source_)||(psk&&!appPskSource_)||(olivia&&!appOliviaSource_)||(aprs&&!appAprsSource_)||(wspr&&!appWsprSource_)||(legacyText==1&&!appCwSource_)||(legacyText==2&&!appRttySource_)||(legacyText==3&&(!appNavtexSource_||!appNavtexController_||!AppFtxSession::navtexHz(hz)))||(legacyText==4&&!appFeldHellSource_)||(legacyText>=5&&(!appSstvSource_||!AppFtxSession::sstvHz(hz)))){
+      const uint8_t legacyText=mode=="CW"?1:mode=="RTTY"?2:mode=="NAVTEX"?3:mode=="FELDHELL"?4:mode=="SSTV"?5:mode=="SSTV_M1"?6:mode=="WEFAX"?7:0;
+      if(!GalaxyWeb::number(server_.arg("freq"),hz)||(engine!="original"&&engine!="fft")||(mode!="FT8"&&!ft4&&!js8&&!psk&&!olivia&&!aprs&&!wspr&&!legacyText)||((ft4||js8||psk||olivia||aprs||wspr||legacyText)&&engine!="original")||(js8&&!appJs8Source_)||(psk&&!appPskSource_)||(olivia&&!appOliviaSource_)||(aprs&&!appAprsSource_)||(wspr&&!appWsprSource_)||(legacyText==1&&!appCwSource_)||(legacyText==2&&!appRttySource_)||(legacyText==3&&(!appNavtexSource_||!appNavtexController_||!AppFtxSession::navtexHz(hz)))||(legacyText==4&&!appFeldHellSource_)||((legacyText==5||legacyText==6)&&(!appSstvSource_||!AppFtxSession::sstvHz(hz)))||(legacyText==7&&(!appWefaxSource_||!AppFtxSession::faxHz(hz)))){
         server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;
       }
       if(!webReceiver_||!webReceiver_->canQueue()||appFtxSource_->active()||
-         (legacyText!=3&&(webReceiver_->actualHz()!=hz||WebReceiver::atsMode(webReceiver_->snapshot().modulation)!=(legacyText>=5?AppFtxSession::sstvWireMode(hz):2)))||
+         (legacyText!=3&&(webReceiver_->actualHz()!=hz||WebReceiver::atsMode(webReceiver_->snapshot().modulation)!=((legacyText==5||legacyText==6)?AppFtxSession::sstvWireMode(hz):2)))||
          !appFtx_.queue(hz,engine=="fft",millis(),ft4,js8,psk,olivia,aprs,wspr,legacyText)){
         server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;
       }
@@ -566,8 +600,13 @@ void WifiClient::handleAppFtx(bool write){
     if(action=="volume"){
       uint32_t value=0;
       if(!GalaxyWeb::number(server_.arg("volume"),value)||value>63){server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;}
-      if((!appFtxSource_->active()&&!(appFtx_.js8()&&appJs8Source_&&appJs8Source_->active())&&!(appFtx_.psk()&&appPskSource_&&appPskSource_->active())&&!(appFtx_.olivia()&&appOliviaSource_&&appOliviaSource_->active())&&!(appFtx_.aprs()&&appAprsSource_&&appAprsSource_->active())&&!(appFtx_.wspr()&&appWsprSource_&&appWsprSource_->active())&&!(appFtx_.legacyText()==1&&appCwSource_&&appCwSource_->active())&&!(appFtx_.legacyText()==2&&appRttySource_&&appRttySource_->active())&&!(appFtx_.legacyText()==3&&appNavtexSource_&&appNavtexSource_->active()&&appNavtexController_&&appNavtexController_->remoteReady())&&!(appFtx_.legacyText()==4&&appFeldHellSource_&&appFeldHellSource_->active())&&!(appFtx_.sstv()&&appSstvSource_&&appSstvSource_->active()))||!appFtx_.queueVolume(value)){server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;}
+      if((!appFtxSource_->active()&&!(appFtx_.js8()&&appJs8Source_&&appJs8Source_->active())&&!(appFtx_.psk()&&appPskSource_&&appPskSource_->active())&&!(appFtx_.olivia()&&appOliviaSource_&&appOliviaSource_->active())&&!(appFtx_.aprs()&&appAprsSource_&&appAprsSource_->active())&&!(appFtx_.wspr()&&appWsprSource_&&appWsprSource_->active())&&!(appFtx_.legacyText()==1&&appCwSource_&&appCwSource_->active())&&!(appFtx_.legacyText()==2&&appRttySource_&&appRttySource_->active())&&!(appFtx_.legacyText()==3&&appNavtexSource_&&appNavtexSource_->active()&&appNavtexController_&&appNavtexController_->remoteReady())&&!(appFtx_.legacyText()==4&&appFeldHellSource_&&appFeldHellSource_->active())&&!(appFtx_.sstv()&&appSstvSource_&&appSstvSource_->active())&&!(appFtx_.fax()&&appWefaxSource_&&appWefaxSource_->active()))||!appFtx_.queueVolume(value)){server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;}
       server_.send(202,"application/json",String("{\"version\":1,\"volume_request_id\":")+appFtx_.volumeRequestId()+"}");return;
+    }
+    if(action=="fax_start"||action=="fax_stop"){
+      if(!appFtx_.active()||!appFtx_.fax()||appFtx_.stopWanted()||!appWefaxSource_||!appWefaxSource_->active()){server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;}
+      if(action=="fax_start")appWefaxSource_->start();else appWefaxSource_->stop();
+      server_.send(202,"application/json","{\"version\":1,\"state\":\"queued\"}");return;
     }
     if(action=="stop"){appFtx_.requestStop();server_.send(202,"application/json","{\"version\":1,\"state\":\"stopping\"}");return;}
     server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;
@@ -575,6 +614,7 @@ void WifiClient::handleAppFtx(bool write){
   const bool active=appFtx_.active()&&!appFtx_.js8()&&!appFtx_.psk()&&!appFtx_.olivia()&&!appFtx_.aprs()&&!appFtx_.wspr()&&!appFtx_.legacyText()&&appFtxSource_->active();
   const bool cw=appFtx_.active()&&appFtx_.legacyText()==1&&appCwSource_&&appCwSource_->active();
   const bool rtty=appFtx_.active()&&appFtx_.legacyText()==2&&appRttySource_&&appRttySource_->active();
+  const bool remoteFax=appFtx_.active()&&appFtx_.fax()&&appWefaxSource_&&appWefaxSource_->active();
   const bool remoteSstv=appFtx_.active()&&appFtx_.sstv()&&appSstvSource_&&appSstvSource_->active();
   const bool hell=appFtx_.active()&&appFtx_.legacyText()==4&&appFeldHellSource_&&appFeldHellSource_->active();
   const bool navtex=appFtx_.active()&&appFtx_.legacyText()==3&&appNavtexSource_&&appNavtexSource_->active()&&appNavtexController_&&appNavtexController_->remoteReady();
@@ -586,8 +626,8 @@ void WifiClient::handleAppFtx(bool write){
   static Js8RxService::Status js8Status{};
   if(js8)appJs8Source_->snapshot(js8Status);else js8Status.count=0;
   char prefix[800];
-  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"state\":\"%s\",\"reason\":\"%s\",\"engine\":\"%s\",\"mode\":\"%s\",\"remote_ft4\":true,\"remote_js8\":true,\"remote_psk\":true,\"remote_olivia\":true,\"remote_aprs\":true,\"remote_wspr\":true,\"remote_cw_rtty\":true,\"remote_navtex\":true,\"remote_feldhell\":true,\"remote_sstv\":true,\"gaps_available\":%s,\"phone_clock\":true,\"utc_valid\":%s,\"utc_ms\":%lld,\"router_connected\":%s,\"hz\":%lu,\"offline\":%s,\"completed_slots\":%lu,\"decoded_slots\":%lu,\"dropped_blocks\":%lu,\"volume_control\":true,\"volume_request_id\":%lu,\"volume_completed_id\":%lu,\"volume_result\":%d,\"messages\":[",
-    appFtx_.state(),appFtx_.reason(),appFtx_.fft()?"fft":"original",appFtx_.modeName(),(appFtx_.legacyText()>=1&&appFtx_.legacyText()<=3)?"false":"true",
+  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"state\":\"%s\",\"reason\":\"%s\",\"engine\":\"%s\",\"mode\":\"%s\",\"remote_ft4\":true,\"remote_js8\":true,\"remote_psk\":true,\"remote_olivia\":true,\"remote_aprs\":true,\"remote_wspr\":true,\"remote_cw_rtty\":true,\"remote_navtex\":true,\"remote_feldhell\":true,\"remote_sstv\":true,\"remote_wefax\":true,\"gaps_available\":%s,\"phone_clock\":true,\"utc_valid\":%s,\"utc_ms\":%lld,\"router_connected\":%s,\"hz\":%lu,\"offline\":%s,\"completed_slots\":%lu,\"decoded_slots\":%lu,\"dropped_blocks\":%lu,\"volume_control\":true,\"volume_request_id\":%lu,\"volume_completed_id\":%lu,\"volume_result\":%d,\"messages\":[",
+    appFtx_.state(),appFtx_.reason(),appFtx_.fft()?"fft":"original",appFtx_.modeName(),((appFtx_.legacyText()>=1&&appFtx_.legacyText()<=3)||appFtx_.fax())?"false":"true",
     webReceiver_&&webReceiver_->clock()&&webReceiver_->clock()->synchronized()?"true":"false",webReceiver_&&webReceiver_->clock()?(long long)webReceiver_->clock()->utcEpochMillis():0LL,connected()?"true":"false",(unsigned long)appFtx_.hz(),
     appFtx_.offline()?"true":"false",
     js8?(unsigned long)js8Status.windows:active?(unsigned long)appFtxSource_->completedSlots():0UL,js8?(unsigned long)js8Status.frames:active?(unsigned long)appFtxSource_->decodedSlots():0UL,
@@ -657,6 +697,11 @@ void WifiClient::handleAppFtx(bool write){
       row+=metrics;server_.sendContent(row);
     }
     server_.sendContent("}");
+  }
+  if(remoteFax){
+    const auto st=appWefaxSource_->status();
+    const auto first=st.imageStartRow>st.oldestRow?st.imageStartRow:st.oldestRow;
+    char metrics[290];snprintf(metrics,sizeof(metrics),",\"wefax\":{\"state\":%u,\"revision\":%lu,\"first\":%lu,\"end\":%lu,\"image_start\":%lu,\"dropped_rows\":%lu,\"ppm\":%d,\"measured\":%d,\"has_measured\":%s,\"offset_hz\":%d}",(unsigned)st.state,(unsigned long)st.revision,(unsigned long)first,(unsigned long)st.totalRows,(unsigned long)st.imageStartRow,(unsigned long)st.droppedRows,(int)st.ppm,(int)st.measured,st.hasMeasured?"true":"false",(int)st.offsetHz);server_.sendContent(metrics);
   }
   if(remoteSstv){
     const auto st=appSstvSource_->status();

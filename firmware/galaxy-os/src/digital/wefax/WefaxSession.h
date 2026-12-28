@@ -30,9 +30,11 @@ inline int8_t indexForDial(uint32_t f){
 class Controller {
 public:
   bool active()const{return stage_!=Stage::Idle;}
-  bool begin(RadioCore& radio,uint32_t now,int8_t initial=-1){
+  Stage stage()const{return stage_;}
+  bool setRemoteVolume(RadioCore& radio,uint8_t value){if(!remoteWifi_||stage_!=Stage::Active||value>63||!radio.setVolume(value))return false;volumeChanged_=true;return true;}
+  bool begin(RadioCore& radio,uint32_t now,int8_t initial=-1,bool remoteWifi=false){
     if(active()||!radio.captureAudioOutputState(sessionAudio_))return false;
-    audioSaved_=true;volumeBefore_=radio.volume();volumeChanged_=false;stage_=Stage::Starting;startAt_=now;initial_=initial;error_="";
+    remoteWifi_=remoteWifi;audioSaved_=true;volumeBefore_=radio.volume();volumeChanged_=false;stage_=Stage::Starting;startAt_=now;initial_=initial;error_="";
     actions_=editing_=presets_=previewValid_=previewActive_=previewPending_=closing_=false;
     action_=preset_=0;kind_=ApplyKind::None;viewOffset_=0;return true;
   }
@@ -55,9 +57,9 @@ public:
     if(stage_==Stage::Idle)return false;
     if(stage_==Stage::Starting){
       if(now-startAt_>=10000){fail("AUDIO / WLAN BUSY");return false;}
-      if(!ready||!wifiOff)return false;
+      if(!ready||(!wifiOff&&!remoteWifi_))return false;
       if(!radio.setAudioOutputState(true,!(sessionAudio_.amplifierEnabled&&!sessionAudio_.muted))){fail("AUDIO OUTPUT FAILED");return false;}
-      if(!service.enter(wifiOff)){radio.restoreAudioOutputState(sessionAudio_);fail("PSRAM / AUDIO UNAVAILABLE");return false;}
+      if(!service.enter(wifiOff,remoteWifi_)){radio.restoreAudioOutputState(sessionAudio_);fail("PSRAM / AUDIO UNAVAILABLE");return false;}
       stage_=Stage::Active;
       if(initial_>=0&&initial_<presetCount()){
         preset_=initial_;initial_=-1;
@@ -137,6 +139,7 @@ public:
 private:
   enum class ApplyKind:uint8_t{None,Preview,Commit,Restore};
   Stage stage_=Stage::Idle;ApplyKind kind_=ApplyKind::None;
+  bool remoteWifi_=false;
   bool actions_=false,editing_=false,presets_=false,closing_=false,audioSaved_=false,volumeChanged_=false;
   bool previewValid_=false,previewActive_=false,previewPending_=false;
   uint8_t action_=0,preset_=0,appliedPreset_=0,volumeBefore_=0;int8_t initial_=-1;

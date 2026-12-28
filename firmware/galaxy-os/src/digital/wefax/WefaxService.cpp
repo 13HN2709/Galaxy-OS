@@ -7,11 +7,11 @@
 #include <new>
 #include <string.h>
 
-bool WefaxService::enter(bool wifiOff){
+bool WefaxService::enter(bool wifiOff,bool remoteWifi){
 #if defined(LILYGO_SI473X)
-  (void)wifiOff;return false;
+  (void)wifiOff;(void)remoteWifi;return false;
 #else
-  if(!wifiOff||running()||active()||!retire())return false;
+  if((!wifiOff&&!remoteWifi)||running()||active()||!retire())return false;
   // Preserve the full ATS image history only if it fits in PSRAM with
   // a conservative reserve. Never fall back to scarce internal RAM.
   constexpr size_t reserve=256*1024;
@@ -103,7 +103,7 @@ void WefaxService::publish(){
   state_.ppm=static_cast<int16_t>(slantPpm_.load());state_.hasMeasured=decoder_->hasMeasured();
   state_.measured=state_.hasMeasured?static_cast<int16_t>(lroundf(decoder_->measuredPpm())):0;
   state_.offsetHz=static_cast<int16_t>(lroundf(decoder_->offsetHz()));
-  state_.revision=decoder_->revision();state_.totalRows=totalRows_;state_.oldestRow=oldestRow_;state_.droppedRows=droppedRows_;
+  state_.revision=decoder_->revision();state_.totalRows=totalRows_;state_.oldestRow=oldestRow_;state_.droppedRows=droppedRows_;state_.imageStartRow=imageStartRow_;
   lastPublish_=millis();lastRevision_=state_.revision;xSemaphoreGive(rowLock_);
 }
 WefaxStatus WefaxService::status(){
@@ -113,6 +113,16 @@ WefaxStatus WefaxService::status(){
 bool WefaxService::copyRow(uint32_t row,uint8_t* out,size_t capacity){
   if(!out||capacity<wefax::WIDTH||!rows_||!rowLock_||xSemaphoreTake(rowLock_,0)!=pdTRUE)return false;
   const bool valid=row>=oldestRow_&&row<totalRows_;
+  if(valid)memcpy(out,rows_+static_cast<size_t>(row%kRowsKept)*wefax::WIDTH,wefax::WIDTH);
+  xSemaphoreGive(rowLock_);return valid;
+}
+bool WefaxService::copySnapshotRow(uint32_t revision,uint32_t first,uint32_t end,uint32_t row,uint8_t* out,size_t capacity){
+  if(!out||capacity<wefax::WIDTH||!active()||!rows_||!rowLock_||xSemaphoreTake(rowLock_,0)!=pdTRUE)return false;
+  // A read-only view of the existing published, stopped image. Reject a
+  // new revision, trimming, overwrite or a changed row range. No copy of
+  // the full raster and no change to receiver sampling/processing.
+  const uint32_t availableFirst=state_.imageStartRow>oldestRow_?state_.imageStartRow:oldestRow_;
+  const bool valid=state_.state==wefax::WAIT&&state_.revision==revision&&first==availableFirst&&end==totalRows_&&end==state_.totalRows&&row>=first&&row<end;
   if(valid)memcpy(out,rows_+static_cast<size_t>(row%kRowsKept)*wefax::WIDTH,wefax::WIDTH);
   xSemaphoreGive(rowLock_);return valid;
 }

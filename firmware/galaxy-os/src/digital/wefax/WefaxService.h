@@ -9,14 +9,14 @@ struct WefaxStatus {
   bool active=false,hasMeasured=false;
   uint8_t state=wefax::WAIT;
   int16_t ppm=0,measured=0,offsetHz=0;
-  uint32_t revision=0,totalRows=0,oldestRow=0,droppedRows=0;
+  uint32_t revision=0,totalRows=0,oldestRow=0,droppedRows=0,imageStartRow=0;
 };
 
 class WefaxService {
 public:
   static constexpr uint16_t kRowsKept=1200;
   static constexpr size_t kImageBytes=static_cast<size_t>(kRowsKept)*wefax::WIDTH;
-  bool enter(bool wifiOff);
+  bool enter(bool wifiOff,bool remoteWifi=false);
   void exit();
   bool retire();
   bool active()const{return active_.load();}
@@ -29,6 +29,7 @@ public:
   int slantPpm()const{return slantPpm_.load();}
   WefaxStatus status();
   bool copyRow(uint32_t row,uint8_t* out,size_t capacity);
+  bool copySnapshotRow(uint32_t revision,uint32_t first,uint32_t end,uint32_t row,uint8_t* out,size_t capacity);
 private:
   static void taskEntry(void*);
   static void onStart(void*);

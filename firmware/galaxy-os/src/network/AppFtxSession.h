@@ -7,12 +7,14 @@ public:
   enum class Stage:uint8_t{Idle,Queued,Active,Failed};
   static constexpr uint32_t kTimeoutMs=8000;
   bool queue(uint32_t hz,bool fft,uint32_t now,bool ft4=false,bool js8=false,uint8_t psk=0,uint8_t olivia=0,bool aprs=false,bool wspr=false,uint8_t legacyText=0){
-    if(legacyText>6||(legacyText>=5&&!sstvHz(hz))||(legacyText==3&&!navtexHz(hz))||(legacyText&&(ft4||js8||psk||olivia||aprs||wspr||fft))||(wspr&&(ft4||js8||psk||olivia||aprs||fft))||(aprs&&(ft4||js8||psk||olivia||fft))||olivia>2||(olivia&&(ft4||js8||psk||fft))||busy()||(legacyText!=3&&(hz<1800000||hz>30000000))||((ft4||js8||psk)&&fft)||(ft4&&js8)||(psk&&(ft4||js8||(psk!=31&&psk!=63&&psk!=125))))return false;
+    if(legacyText>7||((legacyText==5||legacyText==6)&&!sstvHz(hz))||(legacyText==7&&!faxHz(hz))||(legacyText==3&&!navtexHz(hz))||(legacyText&&(ft4||js8||psk||olivia||aprs||wspr||fft))||(wspr&&(ft4||js8||psk||olivia||aprs||fft))||(aprs&&(ft4||js8||psk||olivia||fft))||olivia>2||(olivia&&(ft4||js8||psk||fft))||busy()||(legacyText!=3&&(hz<1800000||hz>30000000))||((ft4||js8||psk)&&fft)||(ft4&&js8)||(psk&&(ft4||js8||(psk!=31&&psk!=63&&psk!=125))))return false;
     hz_=hz;fft_=fft;ft4_=ft4;js8_=js8;psk_=psk;olivia_=olivia;aprs_=aprs;wspr_=wspr;legacyText_=legacyText;queuedAt_=now;stage_=Stage::Queued;stop_=false;reason_="";return true;
   }
   static bool navtexHz(uint32_t hz){return hz==489000||hz==517000||hz==4209000;}
   static bool sstvHz(uint32_t hz){return hz==3735000||hz==3845000||hz==7165000||hz==7171000||hz==14230000||hz==21340000||hz==28680000;}
   static uint8_t sstvWireMode(uint32_t hz){return sstvHz(hz)?(hz<10000000?1:2):255;}
+  static bool faxHz(uint32_t hz){return hz==3620600||hz==4197850||hz==5855600||hz==7393100||hz==7431600||hz==7793100||hz==7878100||hz==8410600||hz==8680100||hz==9163100||hz==9980600||hz==11028100||hz==12627350||hz==12784100||hz==13918100||hz==13986600;}
+  bool fax()const{return legacyText_==7;}
   bool sstv()const{return legacyText_==5||legacyText_==6;}
   bool queued()const{return stage_==Stage::Queued;}
   bool active()const{return stage_==Stage::Active;}
@@ -27,7 +29,7 @@ public:
   bool aprs()const{return aprs_;}
   bool wspr()const{return wspr_;}
   uint8_t legacyText()const{return legacyText_;}
-  const char* modeName()const{return legacyText_==1?"CW":legacyText_==2?"RTTY":legacyText_==3?"NAVTEX":legacyText_==4?"FELDHELL":legacyText_==5?"SSTV":legacyText_==6?"SSTV_M1":wspr_?"WSPR":aprs_?"HFAPRS":olivia_==1?"OLIVIA":olivia_==2?"CONTESTIA":psk_==31?"PSK31":psk_==63?"PSK63":psk_==125?"PSK125":js8_?"JS8":ft4_?"FT4":"FT8";}
+  const char* modeName()const{return legacyText_==1?"CW":legacyText_==2?"RTTY":legacyText_==3?"NAVTEX":legacyText_==4?"FELDHELL":legacyText_==5?"SSTV":legacyText_==6?"SSTV_M1":legacyText_==7?"WEFAX":wspr_?"WSPR":aprs_?"HFAPRS":olivia_==1?"OLIVIA":olivia_==2?"CONTESTIA":psk_==31?"PSK31":psk_==63?"PSK63":psk_==125?"PSK125":js8_?"JS8":ft4_?"FT4":"FT8";}
   uint32_t hz()const{return hz_;}
   const char* reason()const{return reason_;}
   bool offline()const{return offline_;}
