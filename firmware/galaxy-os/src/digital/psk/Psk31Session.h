@@ -32,9 +32,11 @@ inline const DecoderFrequencyPreset* presetAt(uint8_t wanted,psk31::Mode mode){
 class Controller {
 public:
   bool active()const{return stage_!=Stage::Idle;}
-  bool begin(RadioCore& radio,uint32_t now,psk31::Mode mode=psk31::Mode::Bpsk31){
+  Stage stage()const{return stage_;}
+  bool setRemoteVolume(RadioCore& radio,uint8_t value){if(!remoteWifi_||stage_!=Stage::Active||value>63||!radio.setVolume(value))return false;volumeChanged_=true;return true;}
+  bool begin(RadioCore& radio,uint32_t now,psk31::Mode mode=psk31::Mode::Bpsk31,bool remoteWifi=false){
     if(active()||!radio.isReady()||!psk31::validMode(mode))return false;
-    startMode_=mode;
+    startMode_=mode;remoteWifi_=remoteWifi;
     stage_=Stage::Starting;startAt_=now;volumeBefore_=radio.volume();volumeChanged_=false;
     actions_=editing_=presets_=closing_=false;action_=preset_=0;
     previewValid_=previewPending_=previewActive_=false;applyKind_=ApplyKind::None;
@@ -60,8 +62,8 @@ public:
     if(stage_==Stage::Idle)return false;
     if(stage_==Stage::Starting){
       if(now-startAt_>=10000){fail(ErrAudioWifi,service);return false;}
-      if(!resourcesReady||!wifiOff)return false;
-      if(!service.enter(wifiOff,!isUsb(radio),startMode_)){fail(ErrAudioInput,service);return false;}
+      if(!resourcesReady||(!wifiOff&&!remoteWifi_))return false;
+      if(!service.enter(wifiOff,!isUsb(radio),startMode_,remoteWifi_)){fail(ErrAudioInput,service);return false;}
       stage_=Stage::Active;return false;
     }
     service.update(now);
@@ -158,6 +160,7 @@ private:
   enum class ApplyKind:uint8_t{None,Preview,Commit,Restore};
   Stage stage_=Stage::Idle;ApplyKind applyKind_=ApplyKind::None;
   psk31::Mode startMode_=psk31::Mode::Bpsk31;
+  bool remoteWifi_=false;
   bool actions_=false,editing_=false,presets_=false,closing_=false,volumeChanged_=false;
   bool previewValid_=false,previewPending_=false,previewActive_=false;
   uint8_t action_=0,preset_=0,appliedPreset_=0,volumeBefore_=0;

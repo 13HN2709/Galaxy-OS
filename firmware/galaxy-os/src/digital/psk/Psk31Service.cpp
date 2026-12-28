@@ -4,11 +4,11 @@
 #include <cstring>
 #include <cmath>
 
-bool Psk31Service::enter(bool wifiOff,bool paused,psk31::Mode mode){
+bool Psk31Service::enter(bool wifiOff,bool paused,psk31::Mode mode,bool remoteWifi){
 #if defined(LILYGO_SI473X)
-  (void)wifiOff;(void)paused;(void)mode;return false; // GPIO11 is SPI MOSI on that profile.
+  (void)wifiOff;(void)paused;(void)mode;(void)remoteWifi;return false; // GPIO11 is SPI MOSI on that profile.
 #else
-  if(!wifiOff||!psk31::validMode(mode)||running()||active()||!retire())return false;
+  if((!wifiOff&&!remoteWifi)||!psk31::validMode(mode)||running()||active()||!retire())return false;
   lock_=xSemaphoreCreateMutex();if(!lock_)return false;
   tone_=1000;mode_=mode;paused_=paused;text_[0]=shown_[0]=0;level_=shownLevel_=0;
   shownLock_=false;shownErrorHz_=0;lastUi_=0;dc_=2048;

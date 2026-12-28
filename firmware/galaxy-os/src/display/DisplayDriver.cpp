@@ -1909,7 +1909,7 @@ void DisplayDriver::setLayout(uint8_t mode) {
 }
 
 // Isolated, non-selectable remote presentation. No persisted layout changes.
-void DisplayDriver::renderAppView(const RadioSnapshot& s,uint32_t hz,uint8_t volume,bool busy,bool fft,bool ft8,bool ft4,bool js8){
+void DisplayDriver::renderAppView(const RadioSnapshot& s,uint32_t hz,uint8_t volume,bool busy,bool fft,bool ft8,bool ft4,bool js8,uint8_t psk){
   if(!ready_)return;
   const uint32_t now=millis();
   if(appViewVisible_&&now-appViewDrawMs_<500)return;
@@ -1936,7 +1936,7 @@ void DisplayDriver::renderAppView(const RadioSnapshot& s,uint32_t hz,uint8_t vol
     c.drawString(frequency,width/2,69);
     c.setFont(&lgfx::fonts::Font2);c.setTextColor(muted,bg);c.drawString(fm?"MHz":"kHz",width/2,96);
     c.setTextColor(WHITE,bg);c.drawString(details,width/2,116);c.drawString(levels,width/2,136);
-    c.setTextColor(green,bg);c.drawString(busy?"RADIO BUSY":ft8?(js8?"JS8 TO APP":ft4?"FT4 TO APP":"FT8 TO APP"):fft?"AUDIO FFT TO APP":"APP REMOTE  |  RX",width/2,154);
+    c.setTextColor(green,bg);c.drawString(busy?"RADIO BUSY":ft8?(psk==31?"PSK31 TO APP":psk==63?"PSK63 TO APP":psk==125?"PSK125 TO APP":js8?"JS8 TO APP":ft4?"FT4 TO APP":"FT8 TO APP"):fft?"AUDIO FFT TO APP":"APP REMOTE  |  RX",width/2,154);
     c.setTextDatum(TL_DATUM);
   };
   if(useSprite_){paint(sprite_);sprite_.pushSprite(0,0);}else paint(device_);

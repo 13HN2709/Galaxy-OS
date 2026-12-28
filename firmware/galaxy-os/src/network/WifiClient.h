@@ -16,6 +16,7 @@ class WebReceiver;
 class FmAudioFftService;
 class FtxDecoderService;
 class Js8RxService;
+class Psk31Service;
 struct FtxUiState;
 namespace CwTrainer { class Service; }
 
@@ -56,6 +57,7 @@ public:
   void observeAppWaterfall();
   void setAppFtxSource(FtxDecoderService* source,const FtxUiState* view){appFtxSource_=source;appFtxUi_=view;}
   void setAppJs8Source(Js8RxService* source){appJs8Source_=source;}
+  void setAppPskSource(const Psk31Service* source){appPskSource_=source;}
   AppFtxSession& appFtx(){return appFtx_;}
   void update(bool timeSynchronized = false);
   bool connected() const;
@@ -86,6 +88,7 @@ private:
   AppFtxSession appFtx_;
   FtxDecoderService* appFtxSource_=nullptr;
   Js8RxService* appJs8Source_=nullptr;
+  const Psk31Service* appPskSource_=nullptr;
   const FtxUiState* appFtxUi_=nullptr;
   uint32_t appLastFtxWaterfall_=0;
   bool appViewAllowed_=false;

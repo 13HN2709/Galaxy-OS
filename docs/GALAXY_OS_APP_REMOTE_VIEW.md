@@ -73,3 +73,9 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 - [x] Kein Eingriff in Sample-Rate, ADC, DSP, Blockgröße, Decoder, Slot-Lifecycle, Priorität, CPU-Zuordnung, gemeinsame AudioCaptureService-Routine oder Watchdog-Konfiguration. Keine WLAN-Freigabe in diesem isolierten Paket. Normaler Sample-Count-Auslöser bleibt erhalten.
 - [ ] Automatischen Dev-Build prüfen; Geräteprüfung unter realer WLAN-Last und Empfang, ohne zusätzliche FFT-Übertragung, insbesondere IDLE0-Watchdog und Text-/Bildqualität. Keine Garantie gegen andere Watchdog-Ursachen.
 - [ ] Danach separate Remote-Anbindung der Decoder mit bestehenden Empfangsroutinen. Main unverändert.
+
+## PSK31 / PSK63 / PSK125 (28.12.2026)
+- [x] #237 automatischer CI-Build grün, alle vier Sprach-BINs und Prüfsummen verifiziert. Hardware-Watchdog-Test separat offen.
+- [x] PSK-Modi über den bestehenden exklusiven App-Owner, nur Original und bestätigte USB-Presets, bestehendes Controller-/Service-Paar und dessen Resource-Retirement. Neue explizite Remote-WLAN-Zulassung nur in diesem Pfad; lokaler Standard bleibt WLAN-aus. Keine Audio-/DSP-/Sampling-/Slot-Änderung. Vorhandener PSK-Ton 1000 Hz, lokaler Decoder unverändert.
+- [x] Anzeige des vorhandenen begrenzten Textausschnitts und tatsächlicher Pegel-/Lock-/Audiofrequenz-/Gap-Metadaten. Keine FT8-SNR- oder Telegramm-Simulation, keine FFT-Abfrage. Lautstärke mit bestehendem Restore; Stop/Lease-Verlust/Encoder wartet auf Worker-Retirement.
+- [ ] Automatischer Dev-Build und echter PSK-Empfangstest mit passendem USB-Preset, Audio-Lücken, WLAN, Lautstärke/Stop, Rückkehr und Regression FT8/FT4/JS8. Tonwahl aus App als spätere gezielte Erweiterung; derzeit ursprünglicher 1000-Hz-Ton.

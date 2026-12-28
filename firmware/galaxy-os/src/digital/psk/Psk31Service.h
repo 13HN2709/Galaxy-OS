@@ -9,7 +9,7 @@
 // Existing CW/RTTY/WEFAX/FTX/JS8 capture services are never modified.
 class Psk31Service {
 public:
-  bool enter(bool wifiOff,bool paused,psk31::Mode mode=psk31::Mode::Bpsk31);
+  bool enter(bool wifiOff,bool paused,psk31::Mode mode=psk31::Mode::Bpsk31,bool remoteWifi=false);
   void exit(){active_.store(false);}
   bool retire();
   bool running()const{return running_.load();}

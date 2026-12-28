@@ -2,6 +2,7 @@
 #include "../src/network/AppFtxSession.h"
 #include <cassert>
 #include <cstdio>
+#include <initializer_list>
 
 int main(){
     const char* a="0123456789abcdef0123456789abcdef";
@@ -74,5 +75,10 @@ int main(){
     ftx.started(true);assert(ftx.active()&&ftx.offline()&&ftx.queueVolume(21));
     ftx.requestStop();assert(ftx.stopWanted()&&!ftx.volumePending());ftx.ended();
     assert(ftx.queue(7074000,false,8700)&&!ftx.js8());ftx.ended();
-    std::puts("App presentation lease, remote FT8/FT4/JS8 request and bounded FFT export verified");
+    assert(!ftx.queue(14070000,true,8800,false,false,31));
+    assert(!ftx.queue(14070000,false,8800,false,false,32));
+    assert(!ftx.queue(14070000,false,8800,true,false,63));
+    for(uint8_t mode: {31,63,125}){assert(ftx.queue(14070000,false,8800,false,false,mode));assert(ftx.psk()==mode&&!ftx.js8()&&!ftx.ft4());ftx.started(false);ftx.requestStop();ftx.ended();}
+    assert(ftx.queue(7074000,false,8900)&&!ftx.psk());ftx.ended();
+    std::puts("App presentation lease, remote FT8/FT4/JS8/PSK request and bounded FFT export verified");
 }
