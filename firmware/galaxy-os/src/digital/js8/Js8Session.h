@@ -1,6 +1,7 @@
 #pragma once
 #include "Js8RxService.h"
 #include "Js8Presets.h"
+#include "Js8ChatPresentation.h"
 #include "../../programmes/ManualTuning.h"
 #include "../../system/BootDiagnostics.h"
 namespace Js8Session {
@@ -39,7 +40,8 @@ public:
  }
  View view(RadioCore& radio,Js8RxService& service){
    service.snapshot(status_);
-   if(history_>=status_.count)history_=status_.count?status_.count-1:0;
+   const auto pages=Js8Chat::totalPages(status_.lines,status_.count);
+   if(history_>=pages)history_=pages?static_cast<uint8_t>(pages-1):0;
    View v;v.stage=stage_;v.actions=actions_;v.presets=presets_;v.volumeEdit=volumeEdit_;
    v.speaker=speaker_;v.offline=forceOffline_;v.action=action_;v.preset=preset_;v.history=history_;
    v.frequency=radio.snapshot().frequencyKHz;v.volume=radio.volume();v.status=&status_;v.error=error_;
@@ -119,7 +121,8 @@ public:
    if(modeMenu_){modeChoice_=wrap(modeChoice_,delta,7);return;}
    if(volumeEdit_){int v=int(radio.volume())+delta;radio.setVolume(static_cast<uint8_t>(v<0?0:v>63?63:v));return;}
    if(actions_){action_=wrap(action_,delta,kActions);return;}
-   if(status_.count)history_=wrap(history_,delta,status_.count);
+   const auto pages=Js8Chat::totalPages(status_.lines,status_.count);
+   if(pages)history_=wrap(history_,delta,pages);
  }
  void click(RadioCore& radio,Js8RxService& service,uint32_t now){
     if(stage_==Stage::Error){close(service);return;}

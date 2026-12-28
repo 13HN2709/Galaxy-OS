@@ -1297,3 +1297,9 @@ Keine Decoderänderungen. ATS Mini Dev bleibt read-only. Keine Actions, Builds, 
 - Code: `9b45ccb79ed087872b916c9f5c776def7a8b6cb5`
 - Datei: `firmware/galaxy-os/galaxy-os.ino`
 - Neuer Blob-SHA: `1c30dd086a97249154019bbb1774c8ea13f00630`
+
+
+## 34. Wiedereinstieg am ATS Mini nach Galaxy OS App (28.12.2026)
+- Verifizierter Ausgangsstand Dev `35256460062785f91247e390d99584888ebd915e`, Main `f54f782ce1dec21671e449762841ea13ab593b6e`, zuletzt bestätigte CI-Basis #246 (alle vier Sprach-BINs). Nutzer beobachtet bei zusätzlichen Kurztests keine Abbrüche/Resets mehr; kein Nachweis aller Signalmodi oder Langzeitstabilität.
+- [x] Erstes JS8-Chat-UI-Paket: Anzeige mehrerer unabhängiger Telegramm-/Textseiten, vollständige einzelne History-Texte über Encoder lesbar, echte vorhandene Metadaten. Neuer isolierter Hosttest; der vorhandene JS8-Runner startet ihn im Dev-Push-CI. [Technische Details](JS8_RX_IMPLEMENTATION.md#paket-14--lokale-chat-ansicht-28122026).
+- [ ] Automatischen CI-Run für dieses Paket abwarten, keine manuell gestartete Action. Danach Mehrteil-Zusammensetzung und Log getrennt, echte Empfangstests sowie weitere Decoderideen. Keine Änderung an gemeinsamem Capture, Audio, DSP, WDT, App0/APP1/Recovery, Main.

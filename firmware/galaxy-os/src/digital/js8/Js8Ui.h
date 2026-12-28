@@ -60,22 +60,30 @@ template<class Canvas> void draw(Canvas& c,const Js8Session::View& v){
   c.setFont(&lgfx::fonts::Font2);c.setTextDatum(TL_DATUM);c.setTextColor(CwMenuUi::kWhite);
   if(!s.count){GalaxyLocale::Font::drawFit(c,GalaxyLocale::DecoderText::WaitJs8,8,75,304,&lgfx::fonts::Font2);}
   else{
-    const auto& line=s.lines[s.count-1-v.history];
-    char meta[42];if(Js8Mode::automatic(v.mode))snprintf(meta,sizeof(meta),"%s  %u Hz   %u/%u",Js8Mode::label(line.mode),unsigned(line.offsetHz),unsigned(s.count-v.history),unsigned(s.count));
-    else snprintf(meta,sizeof(meta),"%u Hz   %u/%u",unsigned(line.offsetHz),unsigned(s.count-v.history),unsigned(s.count));
-    c.setTextDatum(TR_DATUM);c.setTextColor(CwMenuUi::kCyan);c.drawString(meta,312,59);
-    c.setTextDatum(TL_DATUM);c.setTextColor(CwMenuUi::kWhite);
-    const char* p=line.text;
-    for(int row=0;row<4&&*p;++row){
-      char buf[56]{};size_t n=0;
-      while(*p&&n+2<sizeof(buf)){
-        const size_t glyph=(static_cast<uint8_t>(*p)&0xe0u)==0xc0u&&p[1]?2:1;
-        for(size_t i=0;i<glyph;++i)buf[n++]=*p++;
-        buf[n]=0;
-        if(GalaxyLocale::Font::width(c,buf,&lgfx::fonts::Font2)>300){p-=glyph;n-=glyph;buf[n]=0;break;}
+    // One scroll position per bounded text page, with room for up to three
+    // short records. No invented call, time or SNR; preserve decoded text.
+    const std::size_t total=Js8Chat::totalPages(s.lines,s.count);
+    int y=Js8Chat::kTop;
+    for(std::size_t visible=0;visible<Js8Chat::kMaxVisible;++visible){
+      const auto position=static_cast<std::size_t>(v.history)+visible;
+      if(position>=total)break;
+      const auto where=Js8Chat::locate(s.lines,s.count,position);
+      if(!where.valid)break;
+      const auto& line=s.lines[where.line];
+      const auto page=Js8Chat::page(line.text,sizeof(line.text),where.page);
+      if(!Js8Chat::fits(y,page.rowCount))break;
+      char meta[80]{};
+      snprintf(meta,sizeof(meta),"#%lu  %s  %u Hz   %u/%u",static_cast<unsigned long>(line.sequence),
+        Js8Mode::label(line.mode),unsigned(line.offsetHz),unsigned(where.page+1),unsigned(where.pages));
+      c.setTextDatum(TL_DATUM);c.setTextColor(CwMenuUi::kCyan);
+      GalaxyLocale::Font::drawFit(c,meta,8,y,304,&lgfx::fonts::Font0);
+      c.drawFastHLine(8,y+9,304,CwMenuUi::kBlue);
+      c.setTextColor(CwMenuUi::kWhite);
+      for(std::size_t row=0;row<page.rowCount;++row){
+        GalaxyLocale::Font::drawFit(c,page.rows[row].text,8,y+Js8Chat::kHeader+
+          static_cast<int>(row)*Js8Chat::kRowHeight,304,&lgfx::fonts::Font2);
       }
-      if(n)GalaxyLocale::Font::draw(c,buf,8,78+row*18,&lgfx::fonts::Font2);
-      else break;
+      y+=Js8Chat::blockHeight(page.rowCount);
     }
   }
   c.setFont(&lgfx::fonts::Font0);c.setTextColor(CwMenuUi::kMuted);c.setTextDatum(BC_DATUM);

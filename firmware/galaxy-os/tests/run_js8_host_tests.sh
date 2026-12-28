@@ -5,6 +5,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 base="firmware/galaxy-os"
 core="$base/src/digital/js8"
+g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic "$base/tests/js8_chat_presentation_host_test.cpp" -o "$tmp/js8-chat-host"
+"$tmp/js8-chat-host"
 curl --fail --location --retry 3 --max-time 60 \
   'https://raw.githubusercontent.com/js8call/js8call/a7ff1be0b389d287fdc56e2ea0d06962aa68127d/media/tests/A_1_4.wav' \
   -o "$tmp/A_1_4.wav"
