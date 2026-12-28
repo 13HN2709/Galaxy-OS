@@ -100,3 +100,18 @@ bool ClockService::setUtcEpoch(time_t utc) {
   value.tv_usec = 0;
   return settimeofday(&value, nullptr) == 0;
 }
+
+// Used only for an explicitly authorized local app request while no decoder is active.
+bool ClockService::setUtcEpochMillis(int64_t utcMs) {
+  if(utcMs<1700000000000LL||utcMs>=4102444800000LL)return false;
+  timeval value{};
+  value.tv_sec=static_cast<time_t>(utcMs/1000LL);
+  value.tv_usec=static_cast<suseconds_t>((utcMs%1000LL)*1000LL);
+  return settimeofday(&value,nullptr)==0;
+}
+int64_t ClockService::utcEpochMillis() const {
+  if(!synchronized())return 0;
+  timeval value{};
+  if(gettimeofday(&value,nullptr)!=0)return 0;
+  return static_cast<int64_t>(value.tv_sec)*1000LL+value.tv_usec/1000;
+}

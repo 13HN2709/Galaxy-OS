@@ -15,7 +15,7 @@ public:
   static constexpr size_t kResultCapacity = FtxDecoder::kMaxResults;
 
   bool begin(AudioCaptureService& capture);
-  bool enter(FtxMode mode, bool wifiOff, bool utcSynchronized, bool offlineSignalSync, AudioCaptureService& capture, FtxEngine engine = FtxEngine::Original);
+  bool enter(FtxMode mode, bool wifiOff, bool utcSynchronized, bool offlineSignalSync, AudioCaptureService& capture, FtxEngine engine = FtxEngine::Original, bool remoteFt4Wifi = false);
   bool enter(FtxMode mode, bool wifiOff, bool utcSynchronized, AudioCaptureService& capture) {
     return enter(mode, wifiOff, utcSynchronized, false, capture, FtxEngine::Original);
   }

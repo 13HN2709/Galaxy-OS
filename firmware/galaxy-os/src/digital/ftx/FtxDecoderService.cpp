@@ -65,13 +65,15 @@ bool FtxDecoderService::begin(AudioCaptureService& capture) {
   return true;
 }
 
-bool FtxDecoderService::enter(FtxMode mode, bool wifiOff, bool utcSynchronized, bool offlineSignalSync, AudioCaptureService& capture, FtxEngine engine) {
+bool FtxDecoderService::enter(FtxMode mode, bool wifiOff, bool utcSynchronized, bool offlineSignalSync, AudioCaptureService& capture, FtxEngine engine, bool remoteFt4Wifi) {
   exit();
 #if defined(LILYGO_SI473X)
   (void)mode; (void)wifiOff; (void)utcSynchronized; (void)offlineSignalSync; (void)engine;
   return false; // This board profile uses GPIO11 for SPI and has no ATS Mini audio input.
 #else
-  const bool wifiRequirementFailed = mode != FtxMode::FT8 && !wifiOff;
+  const bool wifiRequirementFailed = mode != FtxMode::FT8 && !wifiOff && !(mode == FtxMode::FT4 && remoteFt4Wifi);
+  // Explicit app-owned FT4 may retain the AP. The default local guard, UTC,
+  // engine, capture, slot and lifecycle behavior are unchanged.
   if (wifiRequirementFailed || (!utcSynchronized && !offlineSignalSync) ||
       (offlineSignalSync && mode != FtxMode::FT8) ||
       (engine == FtxEngine::Experimental && mode != FtxMode::FT8)) {

@@ -487,15 +487,36 @@ void WifiClient::handleAppFtx(bool write){
     const String action=server_.arg("action");
     if(action=="start"){
       uint32_t hz=0;const String engine=server_.arg("engine");
-      if(!GalaxyWeb::number(server_.arg("freq"),hz)||(engine!="original"&&engine!="fft")){
+      const String mode=server_.hasArg("mode")?server_.arg("mode"):"FT8";
+      const bool ft4=mode=="FT4";
+      if(!GalaxyWeb::number(server_.arg("freq"),hz)||(engine!="original"&&engine!="fft")||(mode!="FT8"&&mode!="FT4")||(ft4&&engine!="original")){
         server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;
       }
       if(!webReceiver_||!webReceiver_->canQueue()||appFtxSource_->active()||
          webReceiver_->actualHz()!=hz||WebReceiver::atsMode(webReceiver_->snapshot().modulation)!=2||
-         !appFtx_.queue(hz,engine=="fft",millis())){
+         !appFtx_.queue(hz,engine=="fft",millis(),ft4)){
         server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;
       }
       server_.send(202,"application/json","{\"version\":1,\"state\":\"queued\"}");return;
+    }
+    if(action=="clock"){
+      // Same local Host/auth/session guard; never adjust UTC in a running slot.
+      if(appFtx_.busy()||appFtxSource_->active()||!webReceiver_||!webReceiver_->canQueue()||!webReceiver_->clock()){
+        server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;
+      }
+      const String value=server_.arg("utc_ms");
+      if(value.length()!=13){server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid_clock\"}");return;}
+      int64_t epoch=0;
+      for(size_t n=0;n<value.length();++n){
+        const char c=value[n];
+        if(c<'0'||c>'9'){server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid_clock\"}");return;}
+        epoch=epoch*10+c-'0';
+      }
+      auto* clock=webReceiver_->clock();
+      if(clock->synchronized()){server_.send(409,"application/json","{\"version\":1,\"state\":\"clock_already_set\"}");return;}
+      if(!clock->setUtcEpochMillis(epoch)){server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid_clock\"}");return;}
+      char reply[100];snprintf(reply,sizeof(reply),"{\"version\":1,\"utc_ms\":%lld}",(long long)clock->utcEpochMillis());
+      server_.send(200,"application/json",reply);return;
     }
     if(action=="volume"){
       uint32_t value=0;
@@ -507,9 +528,10 @@ void WifiClient::handleAppFtx(bool write){
     server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;
   }
   const bool active=appFtx_.active()&&appFtxSource_->active();
-  char prefix[512];
-  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"state\":\"%s\",\"reason\":\"%s\",\"engine\":\"%s\",\"hz\":%lu,\"offline\":%s,\"completed_slots\":%lu,\"decoded_slots\":%lu,\"dropped_blocks\":%lu,\"volume_control\":true,\"volume_request_id\":%lu,\"volume_completed_id\":%lu,\"volume_result\":%d,\"messages\":[",
-    appFtx_.state(),appFtx_.reason(),appFtx_.fft()?"fft":"original",(unsigned long)appFtx_.hz(),
+  char prefix[640];
+  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"state\":\"%s\",\"reason\":\"%s\",\"engine\":\"%s\",\"mode\":\"%s\",\"remote_ft4\":true,\"phone_clock\":true,\"utc_valid\":%s,\"utc_ms\":%lld,\"router_connected\":%s,\"hz\":%lu,\"offline\":%s,\"completed_slots\":%lu,\"decoded_slots\":%lu,\"dropped_blocks\":%lu,\"volume_control\":true,\"volume_request_id\":%lu,\"volume_completed_id\":%lu,\"volume_result\":%d,\"messages\":[",
+    appFtx_.state(),appFtx_.reason(),appFtx_.fft()?"fft":"original",appFtx_.modeName(),
+    webReceiver_&&webReceiver_->clock()&&webReceiver_->clock()->synchronized()?"true":"false",webReceiver_&&webReceiver_->clock()?(long long)webReceiver_->clock()->utcEpochMillis():0LL,connected()?"true":"false",(unsigned long)appFtx_.hz(),
     appFtx_.offline()?"true":"false",
     active?(unsigned long)appFtxSource_->completedSlots():0UL,active?(unsigned long)appFtxSource_->decodedSlots():0UL,
     active?(unsigned long)appFtxSource_->droppedBlocks():0UL,

@@ -17,6 +17,8 @@ public:
   bool utcToLocal(time_t utc, struct tm& out) const;
   bool localToUtc(const struct tm& local, time_t& utc) const;
   bool setUtcEpoch(time_t utc);
+  bool setUtcEpochMillis(int64_t utcMs);
+  int64_t utcEpochMillis() const;
   bool setLocalZoneCode(uint8_t code);
   uint8_t localZoneCode() const { return localZoneCode_; }
 

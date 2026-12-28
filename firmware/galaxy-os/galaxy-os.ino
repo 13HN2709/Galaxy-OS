@@ -551,13 +551,14 @@ void restoreFtxAudioOutputState() {
   }
 }
 
-bool enterFtxDecoderSession(FtxMode mode, bool offlineSignalSync, FtxEngine engine) {
+bool enterFtxDecoderSession(FtxMode mode, bool offlineSignalSync, FtxEngine engine, bool remoteFt4Wifi = false) {
   if(pskSession.active()||pskDecoder.running()||hfAprsSession.active()||hfAprsDecoder.running()||sstvSession.active()||sstvDecoder.running()||oliviaSession.active()||oliviaDecoder.running()||wsprSession.active()||wsprDecoder.running()||feldHellSession.active()||feldHellDecoder.running())return false;
   // FT8 keeps WLAN alive for NTP. Other existing FTX modes retain their
   // established Wi-Fi-off admission requirement.
-  if (mode != FtxMode::FT8 && !suspendWifiForDecoder("superseded by FT4")) return false;
+  if (remoteFt4Wifi && (mode != FtxMode::FT4 || !wifi.appFtx().queued() || !wifi.appViewActive())) return false;
+  if (mode != FtxMode::FT8 && !remoteFt4Wifi && !suspendWifiForDecoder("superseded by FT4")) return false;
   const bool entered = ftxDecoder.enter(mode, wifi.isOff(),
-    systemClock.synchronized(), offlineSignalSync, audioCapture, engine);
+    systemClock.synchronized(), offlineSignalSync, audioCapture, engine, remoteFt4Wifi);
   if (!entered) {
     // enter() performs its own partial-start rollback; this extra call is
     // intentionally idempotent and protects alternate failure paths.
@@ -824,7 +825,7 @@ bool requestFtxTimeSyncNetwork() {
 FtxStartRequestResult requestFtxDecoderSession(
     FtxMode mode, bool offlineSignalSync, FtxEngine engine,
     int16_t presetIndex = -1, bool commitPreviewOnSuccess = false,
-    bool showDecoderUi = true) {
+    bool showDecoderUi = true, bool remoteFt4Wifi = false) {
   if(pskSession.active()||pskDecoder.running()||hfAprsSession.active()||hfAprsDecoder.running()||sstvSession.active()||sstvDecoder.running()||oliviaSession.active()||oliviaDecoder.running()||wsprSession.active()||wsprDecoder.running()||feldHellSession.active()||feldHellDecoder.running())return FtxStartRequestResult::Failed;
   // If a different request supersedes a pending preview transaction, restore
   // the original radio state before dropping that transaction.
@@ -871,7 +872,7 @@ FtxStartRequestResult requestFtxDecoderSession(
   }
 
   pendingFtxStart.active = false;
-  if (!enterFtxDecoderSession(mode, offlineSignalSync, engine))
+  if (!enterFtxDecoderSession(mode, offlineSignalSync, engine, remoteFt4Wifi))
     return FtxStartRequestResult::Failed;
   activateFtxDecoderUi(showDecoderUi);
   return FtxStartRequestResult::Started;
@@ -891,7 +892,7 @@ void tickRemoteAppFtx(){
   if(!session.busy())return;
   if(!wifi.appViewActive()||session.stopWanted()){stopRemoteAppFtx();return;}
   if(session.active()){
-    if(!ftxDecoder.active()||ftxDecoder.mode()!=FtxMode::FT8){session.failed("decoder_ended");return;}
+    if(!ftxDecoder.active()||ftxDecoder.mode()!=(session.ft4()?FtxMode::FT4:FtxMode::FT8)){session.failed("decoder_ended");return;}
     // One explicit owner-authorized volume request, in the normal loop.
     // Same operation as the existing local decoder volume menu.
     if(session.volumePending()){
@@ -911,15 +912,16 @@ void tickRemoteAppFtx(){
   if(fmAudioFft.active())fmAudioFft.exit();
   networkWorkers.requestStopAll();
   if(!networkWorkers.allRetired())return;
+  const FtxMode mode=session.ft4()?FtxMode::FT4:FtxMode::FT8;
   const FtxEngine engine=session.fft()?FtxEngine::Experimental:FtxEngine::Original;
-  const bool offline=engine==FtxEngine::Experimental?settingsStore.fftOfflineSync():settingsStore.ftxOfflineSync();
+  const bool offline=!session.ft4()&&(engine==FtxEngine::Experimental?settingsStore.fftOfflineSync():settingsStore.ftxOfflineSync());
   if(!offline&&(!systemClock.synchronized()||(engine==FtxEngine::Experimental&&!wifi.connected()))){
     session.failed("utc_required");return;
   }
   int16_t presetIndex=-1;
   for(uint8_t i=0;i<kDecoderFrequencyPresetCount;++i){
     const auto& preset=kDecoderFrequencyPresets[i];
-    if(preset.decoder==DecoderKind::FT8&&preset.modulation==RadioModulation::USB&&
+    if(preset.decoder==(session.ft4()?DecoderKind::FT4:DecoderKind::FT8)&&preset.modulation==RadioModulation::USB&&
         static_cast<int64_t>(preset.frequencyKHz)*1000+preset.bfoOffsetHz==session.hz()){presetIndex=i;break;}
   }
   if(presetIndex<0||webReceiver.actualHz()!=session.hz()||WebReceiver::atsMode(radio.snapshot().modulation)!=2){
@@ -932,7 +934,7 @@ void tickRemoteAppFtx(){
   if(!tuneDecoderPreset(static_cast<uint8_t>(presetIndex))){
     session.failed("preset_failed");return;
   }
-  const auto result=requestFtxDecoderSession(FtxMode::FT8,offline,engine,presetIndex,false,false);
+  const auto result=requestFtxDecoderSession(mode,offline,engine,presetIndex,false,false,session.ft4());
   if(result!=FtxStartRequestResult::Started){
     if(result==FtxStartRequestResult::Pending)cancelPendingFtxStart("remote FT8 refuses deferred entry");
     restoreDecoderPresetRadioState();
@@ -940,7 +942,7 @@ void tickRemoteAppFtx(){
   }
   commitDecoderPresetRadioState();
   session.started(offline);
-  BootDiagnostics::write("[APP FT8] existing decoder active");
+  BootDiagnostics::printf("[APP %s] existing decoder active",session.modeName());
 }
 void updatePendingFtxStart() {
   if (!pendingFtxStart.active) return;
@@ -1492,7 +1494,7 @@ void loop() {
   bool remoteReceiverBusy=bootSplashActive||!programmeMonitorAllowed()||rfSweep.ownsRadio()||manualRadioOwned()||cwTrainer.active()||webReceiver.busy()||wifi.appFtx().busy();
   tcpRemote.setReceiverBusy(remoteReceiverBusy);
   performance.setFastWaterfallNetworkActive(!wifi.isOff()||wifi.modeTransitionPending());
-  const bool remoteFtxActive=wifi.appFtx().active()&&ftxDecoder.active()&&ftxDecoder.mode()==FtxMode::FT8;
+  const bool remoteFtxActive=wifi.appFtx().active()&&ftxDecoder.active()&&ftxDecoder.mode()==(wifi.appFtx().ft4()?FtxMode::FT4:FtxMode::FT8);
   const bool appViewAllowed=!bootSplashActive&&!menuOpen&&!quickMenuActive&&
     (manualProgramAllowed()||remoteFtxActive)&&!manualRadioOwned()&&!rfSweep.active()&&!eibi.downloading()&&!eibiDownloadPending;
   wifi.prepareAppView(appViewAllowed);
@@ -3224,7 +3226,7 @@ void loop() {
   bleView.hidModel=static_cast<uint8_t>(hidView.model);
   memcpy(bleView.hidAddress,hidView.address,sizeof(bleView.hidAddress));
   if (!bootSplashActive && wifi.appViewActive() && !menuOpen && !quickMenuActive) {
-    display.renderAppView(webReceiver.snapshot(),webReceiver.actualHz(),radio.volume(),webReceiver.busy()||wifi.appFtx().queued(),wifi.appWantsFft(),wifi.appFtx().active());
+    display.renderAppView(webReceiver.snapshot(),webReceiver.actualHz(),radio.volume(),webReceiver.busy()||wifi.appFtx().queued(),wifi.appWantsFft(),wifi.appFtx().active(),wifi.appFtx().ft4());
   } else if (!bootSplashActive) {
     display.endAppView();
     display.render(displaySnapshot,radio.isReady(),wifi.connected(),lastEncoderEvent,encoderEventCount,&stationLogoClient,menuOpen,menuPage,menuSelection,radio.volume(),fmPath,fmEntries,fmCount,fmSelection,fmMode,(fmMode==4?fmEditCursor:fmActionSelection),(fmMode==4?fmEditName:fmSelectedName),fmMessage,sliderAdjustmentActive,eibi.stationName(),eibi.statusText(),eibi.available(),eibi.downloading(),static_cast<uint8_t>(wifi.mode()),currentWifiName.c_str(),currentWifiIp.c_str(),BootDiagnostics::enabled(),&currentWeather, menuPage == 19 ? &frequencyKeypad.view() : nullptr, &currentMoon, &cwView, selectedMemorySlot, memories.count(), scanner.count(), scanner.capacity(), static_cast<uint8_t>(scanner.state()), static_cast<uint8_t>(seeker.state()), scanner.data(), memoryEditActive, memoryEditName, memoryEditCursor, &ftxDecoder, wifi.isOff(), systemClock.synchronized(), &ftxUiState, quickMenuActive, quickMenuSelection, scanBackSelected, selectedMemorySlot < MemoryService::kSlotCount ? &memories.entry(selectedMemorySlot) : nullptr, &wifiNotice, menuPage==MiniOsMenu::kDateTimePage?&dateTimeEditor:nullptr,&layoutState,&programmeMonitorView,&cwTrainerView,&eibiOnAirUiService.view(),&bandMonitorView,bandMonitorPage,&rfSweepView,&bleView,&vfoView,&dualView,&spectrumView,&rttyView,&navtexView,&wefaxView,&js8View,&pskView,&hfAprsView,&sstvView,&oliviaView,&wsprView,&feldHellView);
