@@ -121,3 +121,8 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 - [x] Host session mode checks; no manual build or hardware test started.
 - [ ] CI, live Feld-Hell reception, local encoder/lease loss and stop/volume, expected gaps with WLAN, memory and regression tests.
 - [ ] Remaining SSTV Robot36/Martin M1 and WEFAX image export.
+
+## SSTV Robot36 / Martin M1 (Dev #245)
+- [x] Exact seven existing presets (four LSB, three USB); remote Robot36 `SSTV`, Martin M1 `SSTV_M1`. Explicit app-owner-only WLAN admission, original dedicated receiver, sample timing/decoder/gap handling unchanged.
+- [x] Existing stop/lease/encoder retirement and volume restoration; no FFT. Status exposes actual row count, generation, mode, state, offset and gaps. `GET /app/sstv-row.json?generation=N&row=N`: owner/auth, complete generation only; max four RGB565 rows, bounded row buffer; no extra image allocation, no file access. Generation mismatch/lock failure rejects transfer, not fake pixels.
+- [ ] CI and actual reception/transfer/volume/stop/lease-loss tests on Mini. Existing WLAN timing may produce partial images; no claim of hardware success.

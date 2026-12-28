@@ -31,12 +31,15 @@ inline const DecoderFrequencyPreset* presetAt(uint8_t wanted){
 class Controller {
 public:
   bool active()const{return stage_!=Stage::Idle;}
-  bool begin(RadioCore& radio,uint32_t now){
-    if(active()||!radio.isReady())return false;
+  Stage stage()const{return stage_;}
+  bool setRemoteVolume(RadioCore& radio,uint8_t value){if(!remoteWifi_||stage_!=Stage::Active||value>63||!radio.setVolume(value))return false;volumeChanged_=true;return true;}
+  bool begin(RadioCore& radio,uint32_t now,bool remoteWifi=false,SstvMode::Mode mode=SstvMode::Mode::MartinM1){
+    if(active()||!radio.isReady()||!SstvMode::valid(mode))return false;
+    remoteWifi_=remoteWifi;
     stage_=Stage::Starting;startAt_=now;volumeBefore_=radio.volume();volumeChanged_=false;
     actions_=editing_=presets_=closing_=manualPause_=false;action_=preset_=0;
     previewValid_=previewPending_=previewActive_=false;applyKind_=ApplyKind::None;
-    mode_=modeChoice_=SstvMode::Mode::MartinM1;saveStarted_=saveDone_=false;error_="";return true;
+    mode_=modeChoice_=mode;saveStarted_=saveDone_=false;error_="";return true;
   }
   View view(const RadioCore& radio,SstvService& service)const{
     View v;v.stage=stage_;v.actions=actions_;v.editing=editing_;v.presets=presets_;
@@ -76,8 +79,8 @@ public:
     }
     if(stage_==Stage::Starting){
       if(now-startAt_>=10000){fail(ErrAudioWifi,service);return false;}
-      if(!resourcesReady||!wifiOff)return false;
-      if(!service.enter(wifiOff,!isSsb(radio)||manualPause_,mode_)){fail(ErrPsram,service);return false;}
+      if(!resourcesReady||(!wifiOff&&!remoteWifi_))return false;
+      if(!service.enter(wifiOff,!isSsb(radio)||manualPause_,mode_,remoteWifi_)){fail(ErrPsram,service);return false;}
       stage_=Stage::Active;return false;
     }
     service.update(now);
@@ -187,6 +190,7 @@ private:
   Stage stage_=Stage::Idle;ApplyKind applyKind_=ApplyKind::None;
   SstvMode::Mode mode_=SstvMode::Mode::MartinM1,modeChoice_=SstvMode::Mode::MartinM1;
   SstvImageSaver saver_{};
+  bool remoteWifi_=false;
   bool saveStarted_=false,saveDone_=false;
   uint32_t saveDoneAt_=0;
   bool actions_=false,editing_=false,presets_=false,closing_=false,volumeChanged_=false,manualPause_=false;

@@ -6,11 +6,11 @@
 #include <cstring>
 #include <cmath>
 
-bool SstvService::enter(bool wifiOff,bool paused,SstvMode::Mode mode){
+bool SstvService::enter(bool wifiOff,bool paused,SstvMode::Mode mode,bool remoteWifi){
 #if defined(LILYGO_SI473X)
-  (void)wifiOff;(void)paused;(void)mode;return false; // GPIO11 is SPI MOSI on that profile.
+  (void)wifiOff;(void)paused;(void)mode;(void)remoteWifi;return false; // GPIO11 is SPI MOSI on that profile.
 #else
-  if(!wifiOff||!SstvMode::valid(mode)||running()||active()||!retire())return false;
+  if((!wifiOff&&!remoteWifi)||!SstvMode::valid(mode)||running()||active()||!retire())return false;
   mode_=mode;
   // Same conservative PSRAM reserve as the independent WEFAX service.
   constexpr size_t reserve=256*1024;

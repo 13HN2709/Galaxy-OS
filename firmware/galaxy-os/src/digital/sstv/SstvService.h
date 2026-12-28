@@ -21,7 +21,7 @@ struct SstvStatus {
 class SstvService {
 public:
   static constexpr size_t kImageBytes=static_cast<size_t>(sstv::kWidth)*sstv::kHeight*sizeof(uint16_t);
-  bool enter(bool wifiOff,bool paused,SstvMode::Mode mode=SstvMode::Mode::MartinM1);
+  bool enter(bool wifiOff,bool paused,SstvMode::Mode mode=SstvMode::Mode::MartinM1,bool remoteWifi=false);
   void exit(){active_.store(false);}
   bool retire();
   bool running()const{return running_.load();}
