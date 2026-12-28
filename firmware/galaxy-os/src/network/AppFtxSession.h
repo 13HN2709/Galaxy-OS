@@ -20,13 +20,28 @@ public:
   const char* reason()const{return reason_;}
   bool offline()const{return offline_;}
   const char* state()const{return queued()?"queued":active()?"active":stage_==Stage::Failed?"failed":"idle";}
-  void requestStop(){if(busy())stop_=true;}
+  void requestStop(){if(busy()){stop_=true;cancelVolume();}}
   void started(bool offline){if(queued()&&!stop_){stage_=Stage::Active;offline_=offline;}}
-  void failed(const char* reason){stage_=Stage::Failed;reason_=reason;stop_=false;}
-  void ended(){stage_=Stage::Idle;reason_="";stop_=false;offline_=false;}
+  void failed(const char* reason){cancelVolume();stage_=Stage::Failed;reason_=reason;stop_=false;}
+  void ended(){cancelVolume();stage_=Stage::Idle;reason_="";stop_=false;offline_=false;}
+  bool queueVolume(uint32_t value){
+    if(!active()||stop_||volumePending()||value>63)return false;
+    if(++volumeRequest_==0)++volumeRequest_;
+    volume_=static_cast<uint8_t>(value);volumeResult_=0;return true;
+  }
+  bool volumePending()const{return volumeRequest_!=volumeCompleted_;}
+  uint8_t requestedVolume()const{return volume_;}
+  uint32_t volumeRequestId()const{return volumeRequest_;}
+  uint32_t volumeCompletedId()const{return volumeCompleted_;}
+  int volumeResult()const{return volumeResult_;}
+  void completeVolume(bool ok){if(volumePending()){volumeResult_=ok?1:-1;volumeCompleted_=volumeRequest_;}}
+  void cancelVolume(){completeVolume(false);}
 private:
   Stage stage_=Stage::Idle;
   uint32_t hz_=0,queuedAt_=0;
   bool fft_=false,stop_=false,offline_=false;
   const char* reason_="";
+  uint32_t volumeRequest_=0,volumeCompleted_=0;
+  uint8_t volume_=0;
+  int volumeResult_=0;
 };

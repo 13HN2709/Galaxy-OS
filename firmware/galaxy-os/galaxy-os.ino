@@ -891,7 +891,14 @@ void tickRemoteAppFtx(){
   if(!session.busy())return;
   if(!wifi.appViewActive()||session.stopWanted()){stopRemoteAppFtx();return;}
   if(session.active()){
-    if(!ftxDecoder.active()||ftxDecoder.mode()!=FtxMode::FT8)session.failed("decoder_ended");
+    if(!ftxDecoder.active()||ftxDecoder.mode()!=FtxMode::FT8){session.failed("decoder_ended");return;}
+    // One explicit owner-authorized volume request, in the normal loop.
+    // Same operation as the existing local decoder volume menu.
+    if(session.volumePending()){
+      const bool ok=radio.isReady()&&radio.setVolume(session.requestedVolume());
+      if(ok){volumeSavePending=true;lastObservedVolume=radio.volume();volumeChangedAtMs=millis();display.notifyTuning();}
+      session.completeVolume(ok&&radio.volume()==session.requestedVolume());
+    }
     return;
   }
   if(session.timedOut(millis())){session.failed("resources_timeout");return;}

@@ -497,16 +497,23 @@ void WifiClient::handleAppFtx(bool write){
       }
       server_.send(202,"application/json","{\"version\":1,\"state\":\"queued\"}");return;
     }
+    if(action=="volume"){
+      uint32_t value=0;
+      if(!GalaxyWeb::number(server_.arg("volume"),value)||value>63){server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;}
+      if(!appFtxSource_->active()||!appFtx_.queueVolume(value)){server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;}
+      server_.send(202,"application/json",String("{\"version\":1,\"volume_request_id\":")+appFtx_.volumeRequestId()+"}");return;
+    }
     if(action=="stop"){appFtx_.requestStop();server_.send(202,"application/json","{\"version\":1,\"state\":\"stopping\"}");return;}
     server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;
   }
   const bool active=appFtx_.active()&&appFtxSource_->active();
-  char prefix[360];
-  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"state\":\"%s\",\"reason\":\"%s\",\"engine\":\"%s\",\"hz\":%lu,\"offline\":%s,\"completed_slots\":%lu,\"decoded_slots\":%lu,\"dropped_blocks\":%lu,\"messages\":[",
+  char prefix[512];
+  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"state\":\"%s\",\"reason\":\"%s\",\"engine\":\"%s\",\"hz\":%lu,\"offline\":%s,\"completed_slots\":%lu,\"decoded_slots\":%lu,\"dropped_blocks\":%lu,\"volume_control\":true,\"volume_request_id\":%lu,\"volume_completed_id\":%lu,\"volume_result\":%d,\"messages\":[",
     appFtx_.state(),appFtx_.reason(),appFtx_.fft()?"fft":"original",(unsigned long)appFtx_.hz(),
     appFtx_.offline()?"true":"false",
     active?(unsigned long)appFtxSource_->completedSlots():0UL,active?(unsigned long)appFtxSource_->decodedSlots():0UL,
-    active?(unsigned long)appFtxSource_->droppedBlocks():0UL);
+    active?(unsigned long)appFtxSource_->droppedBlocks():0UL,
+    (unsigned long)appFtx_.volumeRequestId(),(unsigned long)appFtx_.volumeCompletedId(),appFtx_.volumeResult());
   server_.setContentLength(CONTENT_LENGTH_UNKNOWN);server_.send(200,"application/json","");server_.sendContent(prefix);
   bool first=true;
   if(active){
