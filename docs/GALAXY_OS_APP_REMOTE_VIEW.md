@@ -54,3 +54,13 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 - [x] Nutzer wünscht Handy-UTC bei fehlender Uhrzeit. Authentifizierter lokaler App-Owner kann die bisher ungesetzte UTC via action=clock (13-stellige Unix-ms, 2023 bis 2100) nur bei inaktivem Decoder setzen, niemals im laufenden Slot. Millisekunden-Setter für System-UTC; TZ unverändert. Bestehende gültige UTC wird nicht überschrieben; SNTP bleibt unverändert. App prüft automatische Telefonzeit und RTT sowie Antwort, bei unsicherer Zeit kein Start und Hinweis auf Router/NTP. Keine externe Kommunikation hinzugefügt.
 - [x] Host-Test für FT4-Queue und Engine-Beschränkung ergänzt. Bestehende FT4-Diagnosevektoren haben bekannte Fehler; erfolgreiche Kompilierung beweist keinen echten FT4-Empfang.
 - [ ] CI und echter Gerätetest: AP-only mit zunächst fehlender UTC, bestätigte Zeit vom Handy, FT4 Empfang/Stop/Volume und Audio-Lücken, FT8 Regressionstest. Weitere Decoder geplant; nur nach Prüfung individueller WLAN-/Zeit-/Speichervoraussetzungen schrittweise verbinden. Main unverändert.
+
+
+## JS8-NORMAL: Fernstart und echtes Chat-Protokoll (Dev-Paket, 28.12.2026)
+
+- [x] JS8 über denselben exklusiven, zeitlich begrenzten App-Owner; ausschließlich bestätigte USB-Presets. Keine zweite Decoderinstanz. App-Auswahl NORMAL zunächst; übrige JS8-Modi lokal unverändert verfügbar.
+- [x] Bestehender JS8-Controller/Worker, bestehende Abtastung und Slots. Nur die WLAN-Startbedingung erhält einen expliziten Fernsitzungsparameter; lokale Starts bleiben unverändert WLAN-aus. Remote-Vorbereitung lädt kein Wörterbuch aus dem Internet. Vorhandenes /js8.jsc wird wie bisher genutzt.
+- [x] Keine Audio-/FFT-Daten, nur sechs echte Textzeilen mit monotoner Anzeige-ID, Audiofrequenz und Variante; Status von Vorbereitung, Empfang, Dekodierung, Wörterbuch, Fenstern und Lücken. Keine erfundenen FT8-SNR- oder Locatorfelder.
+- [x] Stop/Lease-Verlust/lokaler Encoder fordert bestehende asynchrone JS8-Schließung an; Empfänger bleibt gesperrt bis Worker und Radio-Restore fertig sind. Lokaler Lautstärkewert wird wie bisher restauriert.
+- [ ] Automatischer CI-Build und echter JS8-Empfang mit Hotspot, WLAN und Uhrzeit/offline, Dekoderwechsel, Abbruch während Vorbereitung, Lease-Verlust sowie WDT und Audio-Lücken prüfen. Keine pauschale WLAN-Freigabe der restlichen 6-kHz-Decoder oder Änderung von Capture/Sampling/DSP/Slot-Lifecycle.
+- [ ] Nächste Pakete: Text-/Telemetrie-Decoder CW, RTTY, NAVTEX, PSK, Olivia/Contestia, HF-APRS, WSPR; danach Feld-Hell, SSTV, WEFAX. Einzelne WLAN-Schutzbedingungen und Speicherbedarf vor jeder Freigabe prüfen.

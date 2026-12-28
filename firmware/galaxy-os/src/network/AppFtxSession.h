@@ -6,9 +6,9 @@ class AppFtxSession {
 public:
   enum class Stage:uint8_t{Idle,Queued,Active,Failed};
   static constexpr uint32_t kTimeoutMs=8000;
-  bool queue(uint32_t hz,bool fft,uint32_t now,bool ft4=false){
-    if(busy()||hz<1800000||hz>30000000||(ft4&&fft))return false;
-    hz_=hz;fft_=fft;ft4_=ft4;queuedAt_=now;stage_=Stage::Queued;stop_=false;reason_="";return true;
+  bool queue(uint32_t hz,bool fft,uint32_t now,bool ft4=false,bool js8=false){
+    if(busy()||hz<1800000||hz>30000000||((ft4||js8)&&fft)||(ft4&&js8))return false;
+    hz_=hz;fft_=fft;ft4_=ft4;js8_=js8;queuedAt_=now;stage_=Stage::Queued;stop_=false;reason_="";return true;
   }
   bool queued()const{return stage_==Stage::Queued;}
   bool active()const{return stage_==Stage::Active;}
@@ -17,7 +17,8 @@ public:
   bool timedOut(uint32_t now)const{return queued()&&now-queuedAt_>=kTimeoutMs;}
   bool fft()const{return fft_;}
   bool ft4()const{return ft4_;}
-  const char* modeName()const{return ft4_?"FT4":"FT8";}
+  bool js8()const{return js8_;}
+  const char* modeName()const{return js8_?"JS8":ft4_?"FT4":"FT8";}
   uint32_t hz()const{return hz_;}
   const char* reason()const{return reason_;}
   bool offline()const{return offline_;}
@@ -41,7 +42,7 @@ public:
 private:
   Stage stage_=Stage::Idle;
   uint32_t hz_=0,queuedAt_=0;
-  bool fft_=false,ft4_=false,stop_=false,offline_=false;
+  bool fft_=false,ft4_=false,js8_=false,stop_=false,offline_=false;
   const char* reason_="";
   uint32_t volumeRequest_=0,volumeCompleted_=0;
   uint8_t volume_=0;

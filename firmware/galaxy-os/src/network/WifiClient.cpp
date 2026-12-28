@@ -7,6 +7,7 @@
 #include "../audio/FmAudioFftService.h"
 #include "../digital/ftx/AmberwaveFtxLayout.h"
 #include "../digital/ftx/AmberwaveFtxFlags.h"
+#include "../digital/js8/Js8RxService.h"
 #include "../system/MemoryManager.h"
 #include <mbedtls/base64.h>
 #include <math.h>
@@ -488,13 +489,13 @@ void WifiClient::handleAppFtx(bool write){
     if(action=="start"){
       uint32_t hz=0;const String engine=server_.arg("engine");
       const String mode=server_.hasArg("mode")?server_.arg("mode"):"FT8";
-      const bool ft4=mode=="FT4";
-      if(!GalaxyWeb::number(server_.arg("freq"),hz)||(engine!="original"&&engine!="fft")||(mode!="FT8"&&mode!="FT4")||(ft4&&engine!="original")){
+      const bool ft4=mode=="FT4",js8=mode=="JS8";
+      if(!GalaxyWeb::number(server_.arg("freq"),hz)||(engine!="original"&&engine!="fft")||(mode!="FT8"&&!ft4&&!js8)||((ft4||js8)&&engine!="original")||(js8&&!appJs8Source_)){
         server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;
       }
       if(!webReceiver_||!webReceiver_->canQueue()||appFtxSource_->active()||
          webReceiver_->actualHz()!=hz||WebReceiver::atsMode(webReceiver_->snapshot().modulation)!=2||
-         !appFtx_.queue(hz,engine=="fft",millis(),ft4)){
+         !appFtx_.queue(hz,engine=="fft",millis(),ft4,js8)){
         server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;
       }
       server_.send(202,"application/json","{\"version\":1,\"state\":\"queued\"}");return;
@@ -521,20 +522,23 @@ void WifiClient::handleAppFtx(bool write){
     if(action=="volume"){
       uint32_t value=0;
       if(!GalaxyWeb::number(server_.arg("volume"),value)||value>63){server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;}
-      if(!appFtxSource_->active()||!appFtx_.queueVolume(value)){server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;}
+      if((!appFtxSource_->active()&&!(appFtx_.js8()&&appJs8Source_&&appJs8Source_->active()))||!appFtx_.queueVolume(value)){server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;}
       server_.send(202,"application/json",String("{\"version\":1,\"volume_request_id\":")+appFtx_.volumeRequestId()+"}");return;
     }
     if(action=="stop"){appFtx_.requestStop();server_.send(202,"application/json","{\"version\":1,\"state\":\"stopping\"}");return;}
     server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;
   }
-  const bool active=appFtx_.active()&&appFtxSource_->active();
+  const bool active=appFtx_.active()&&!appFtx_.js8()&&appFtxSource_->active();
+  const bool js8=appFtx_.active()&&appFtx_.js8()&&appJs8Source_;
+  static Js8RxService::Status js8Status{};
+  if(js8)appJs8Source_->snapshot(js8Status);else js8Status.count=0;
   char prefix[640];
-  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"state\":\"%s\",\"reason\":\"%s\",\"engine\":\"%s\",\"mode\":\"%s\",\"remote_ft4\":true,\"phone_clock\":true,\"utc_valid\":%s,\"utc_ms\":%lld,\"router_connected\":%s,\"hz\":%lu,\"offline\":%s,\"completed_slots\":%lu,\"decoded_slots\":%lu,\"dropped_blocks\":%lu,\"volume_control\":true,\"volume_request_id\":%lu,\"volume_completed_id\":%lu,\"volume_result\":%d,\"messages\":[",
+  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"state\":\"%s\",\"reason\":\"%s\",\"engine\":\"%s\",\"mode\":\"%s\",\"remote_ft4\":true,\"remote_js8\":true,\"phone_clock\":true,\"utc_valid\":%s,\"utc_ms\":%lld,\"router_connected\":%s,\"hz\":%lu,\"offline\":%s,\"completed_slots\":%lu,\"decoded_slots\":%lu,\"dropped_blocks\":%lu,\"volume_control\":true,\"volume_request_id\":%lu,\"volume_completed_id\":%lu,\"volume_result\":%d,\"messages\":[",
     appFtx_.state(),appFtx_.reason(),appFtx_.fft()?"fft":"original",appFtx_.modeName(),
     webReceiver_&&webReceiver_->clock()&&webReceiver_->clock()->synchronized()?"true":"false",webReceiver_&&webReceiver_->clock()?(long long)webReceiver_->clock()->utcEpochMillis():0LL,connected()?"true":"false",(unsigned long)appFtx_.hz(),
     appFtx_.offline()?"true":"false",
-    active?(unsigned long)appFtxSource_->completedSlots():0UL,active?(unsigned long)appFtxSource_->decodedSlots():0UL,
-    active?(unsigned long)appFtxSource_->droppedBlocks():0UL,
+    js8?(unsigned long)js8Status.windows:active?(unsigned long)appFtxSource_->completedSlots():0UL,js8?(unsigned long)js8Status.frames:active?(unsigned long)appFtxSource_->decodedSlots():0UL,
+    js8?(unsigned long)js8Status.dropped:active?(unsigned long)appFtxSource_->droppedBlocks():0UL,
     (unsigned long)appFtx_.volumeRequestId(),(unsigned long)appFtx_.volumeCompletedId(),appFtx_.volumeResult());
   server_.setContentLength(CONTENT_LENGTH_UNKNOWN);server_.send(200,"application/json","");server_.sendContent(prefix);
   bool first=true;
@@ -556,7 +560,17 @@ void WifiClient::handleAppFtx(bool write){
       row+=values;server_.sendContent(row);first=false;
     }
   }
-  server_.sendContent("]}");server_.sendContent("",0);
+  server_.sendContent("],\"text_lines\":[");
+  if(js8&&js8Status.prepared){
+    bool firstText=true;
+    for(uint8_t i=0;i<js8Status.count&&i<Js8RxService::kHistory&&server_.client().connected();++i){
+      const auto& line=js8Status.lines[i];if(!line.text[0]||!line.sequence)continue;
+      String row=firstText?"{":",{";row+="\"text\":\""+GalaxyWeb::json(line.text)+"\",\"sequence\":"+String(line.sequence)+",\"audio_hz\":"+String(line.offsetHz)+",\"variant\":\""+String(Js8Mode::label(line.mode))+"\"}";
+      server_.sendContent(row);firstText=false;
+    }
+  }
+  char tail[160];snprintf(tail,sizeof(tail),"],\"text_receiving\":%s,\"text_decoding\":%s,\"text_prepared\":%s,\"text_dictionary\":%u}",js8&&js8Status.receiving?"true":"false",js8&&js8Status.decoding?"true":"false",js8&&js8Status.prepared?"true":"false",js8?(unsigned)js8Status.dictionary:0u);
+  server_.sendContent(tail);server_.sendContent("",0);
 }
 void WifiClient::handleAppFtxWaterfall(){
   if(!webGuard(true))return;

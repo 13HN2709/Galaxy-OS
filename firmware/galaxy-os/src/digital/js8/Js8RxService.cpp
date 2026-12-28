@@ -35,7 +35,7 @@ bool Js8RxService::prepare(AudioCaptureService& capture,bool download){
   if(!mem){release();return false;}
   rt_=new(mem) Runtime;
   capture_=&capture;
-  status_.count=0;status_.dictionary=Js8DictionaryStorage::State::Missing;status_.decodeMs=0;allowDownload_=download;progressTicks_=0;offlineMisses_=0;
+  status_.count=0;publishedLineSequence_=0;status_.dictionary=Js8DictionaryStorage::State::Missing;status_.decodeMs=0;allowDownload_=download;progressTicks_=0;offlineMisses_=0;
   windows_.store(0);frames_.store(0);dropped_.store(0);fillPercent_.store(0);
   prepared_.store(false);captureOn_.store(false);decoding_.store(false);workerPaused_.store(false);
   active_.store(true);running_.store(true);
@@ -213,6 +213,7 @@ void Js8RxService::publish(const Js8RxPipeline::Result& r,uint32_t start,uint32_
     auto& line=status_.lines[status_.count-1];
     // Preserve the complete bounded decoded text in history; no command execution.
     strlcpy(line.text,f.text,sizeof(line.text));
+    line.sequence=++publishedLineSequence_;
     line.offsetHz=static_cast<uint16_t>(std::max(0.0f,f.firstToneHz));line.flags=f.flags;line.mode=f.mode;
   }
   xSemaphoreGive(statusLock_);

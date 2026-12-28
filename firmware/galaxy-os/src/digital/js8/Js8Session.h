@@ -21,9 +21,11 @@ struct View{
 class Controller{
 public:
  bool active()const{return stage_!=Stage::Idle;}
- bool needsWifiOff()const{return stage_==Stage::Suspending;}
- bool begin(RadioCore& radio,uint32_t now){
+ Stage stage()const{return stage_;}
+ bool needsWifiOff()const{return stage_==Stage::Suspending&&!remoteWifi_;}
+ bool begin(RadioCore& radio,uint32_t now,bool remoteWifi=false){
    if(active()||!ManualTuning::captureState(radio,saved_))return false;
+   remoteWifi_=remoteWifi;
    originalVolume_=radio.volume();speaker_=saved_.audio.amplifierEnabled&&!saved_.audio.muted;
    uint32_t current=radio.snapshot().frequencyKHz;
    preset_=2;
@@ -57,7 +59,7 @@ public:
    case Stage::Waiting:
      if(now-started_>10000){fail("AUDIO / WLAN BUSY",s);return false;}
      if(!ready)return false;
-     if(!s.prepare(capture,wifiConnected)){fail("JS8 PSRAM / WORKER FAILED",s);return false;}
+     if(!s.prepare(capture,wifiConnected&&!remoteWifi_)){fail("JS8 PSRAM / WORKER FAILED",s);return false;}
      stage_=Stage::Preparing;started_=now;return false;
    case Stage::Preparing:
      if(!s.running()){fail("JS8 PREPARE FAILED",s);return false;}
@@ -65,7 +67,7 @@ public:
      else if(now-started_>200000){fail("JSC PREPARE TIMEOUT",s);}
      return false;
    case Stage::Suspending:
-     if(!wifiOff){if(now-started_>15000)fail("WLAN BUSY",s);return false;}
+     if(!wifiOff&&!remoteWifi_){if(now-started_>15000)fail("WLAN BUSY",s);return false;}
      startTune(radio);return false;
    case Stage::Tuning:{
      const auto result=apply_.tick(radio);
@@ -171,6 +173,7 @@ private:
  ManualTuning::Apply apply_;
  Js8RxService::Status status_{};
  Stage stage_=Stage::Idle;
+ bool remoteWifi_=false;
  bool actions_=false,presets_=false,volumeEdit_=false,speaker_=false,forceOffline_=false,retune_=false;
  uint8_t action_=0,preset_=2,history_=0,originalVolume_=0;
  bool previewPending_=false,previewActive_=false,previewOnly_=false,clearOnTune_=false,modeMenu_=false;

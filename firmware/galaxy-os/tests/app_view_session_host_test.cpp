@@ -68,5 +68,11 @@ int main(){
     assert(!ftx.queueVolume(19));ftx.started(false);
     assert(ftx.active()&&ftx.ft4()&&!ftx.offline()&&ftx.queueVolume(19));ftx.completeVolume(true);
     ftx.ended();assert(ftx.queue(7074000,true,8500)&&!ftx.ft4());ftx.ended();
-    std::puts("App presentation lease, remote FT8/FT4 request and bounded FFT export verified");
+    assert(!ftx.queue(7078000,true,8600,false,true));
+    assert(!ftx.queue(7078000,false,8600,true,true));
+    assert(ftx.queue(7078000,false,8600,false,true)&&ftx.js8()&&!ftx.ft4());
+    ftx.started(true);assert(ftx.active()&&ftx.offline()&&ftx.queueVolume(21));
+    ftx.requestStop();assert(ftx.stopWanted()&&!ftx.volumePending());ftx.ended();
+    assert(ftx.queue(7074000,false,8700)&&!ftx.js8());ftx.ended();
+    std::puts("App presentation lease, remote FT8/FT4/JS8 request and bounded FFT export verified");
 }

@@ -15,6 +15,7 @@ class TcpRemoteService;
 class WebReceiver;
 class FmAudioFftService;
 class FtxDecoderService;
+class Js8RxService;
 struct FtxUiState;
 namespace CwTrainer { class Service; }
 
@@ -54,6 +55,7 @@ public:
   void endAppView(){appView_.clear();}
   void observeAppWaterfall();
   void setAppFtxSource(FtxDecoderService* source,const FtxUiState* view){appFtxSource_=source;appFtxUi_=view;}
+  void setAppJs8Source(Js8RxService* source){appJs8Source_=source;}
   AppFtxSession& appFtx(){return appFtx_;}
   void update(bool timeSynchronized = false);
   bool connected() const;
@@ -83,6 +85,7 @@ private:
   AppWaterfallExport appExport_;
   AppFtxSession appFtx_;
   FtxDecoderService* appFtxSource_=nullptr;
+  Js8RxService* appJs8Source_=nullptr;
   const FtxUiState* appFtxUi_=nullptr;
   uint32_t appLastFtxWaterfall_=0;
   bool appViewAllowed_=false;

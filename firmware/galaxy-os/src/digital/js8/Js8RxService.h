@@ -12,7 +12,7 @@
 class Js8RxService{
 public:
   static constexpr size_t kHistory=6;
-  struct Line{char text[256]{};uint16_t offsetHz=0;uint8_t flags=0;Js8Mode::Mode mode=Js8Mode::Mode::Normal;};
+  struct Line{char text[256]{};uint32_t sequence=0;uint16_t offsetHz=0;uint8_t flags=0;Js8Mode::Mode mode=Js8Mode::Mode::Normal;};
   struct Status{
     bool prepared=false,receiving=false,decoding=false,utc=false,offlineLocked=false;
     Js8DictionaryStorage::State dictionary=Js8DictionaryStorage::State::Missing;
@@ -43,7 +43,7 @@ private:
   std::atomic<uint32_t> generation_{0},phaseVersion_{0},offlinePhase_{0};
   std::atomic<uint32_t> windows_{0},frames_{0},dropped_{0};
   std::atomic<uint16_t> fillPercent_{0};
-  uint32_t workerGeneration_=0,progressTicks_=0;
+  uint32_t workerGeneration_=0,progressTicks_=0,publishedLineSequence_=0;
   uint32_t autoStarted_=0;bool autoBudget_=false;
   Js8AutoRx::State autoState_{};
   bool allowDownload_=false;
