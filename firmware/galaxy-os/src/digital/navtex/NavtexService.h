@@ -8,7 +8,7 @@
 
 class NavtexService {
 public:
-  bool enter(bool wifiOff);
+  bool enter(bool wifiOff,bool remoteWifi=false);
   void exit();
   bool retire();
   bool active()const{return active_.load();}

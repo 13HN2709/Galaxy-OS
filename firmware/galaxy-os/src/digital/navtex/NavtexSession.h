@@ -27,8 +27,13 @@ inline int8_t indexForDial(uint32_t f){
 class Controller {
 public:
   bool active()const{return stage_!=Stage::Idle;}
-  bool begin(RadioCore& radio,uint32_t now,int8_t initial=-1){
+  Stage stage()const{return stage_;}
+  bool remoteFailed()const{return remoteWifi_&&error_[0];}
+  bool remoteReady()const{return remoteWifi_&&stage_==Stage::Active&&kind_==ApplyKind::None&&previewActive_&&!error_[0];}
+  bool setRemoteVolume(RadioCore& radio,uint8_t v){if(!remoteReady()||!radio.setVolume(v))return false;volumeChanged_=true;return true;}
+  bool begin(RadioCore& radio,uint32_t now,int8_t initial=-1,bool remoteWifi=false){
     if(active()||!ManualTuning::captureState(radio,lastNormal_))return false;
+    remoteWifi_=remoteWifi;
     sessionAudio_=lastNormal_.audio;audioSaved_=true;volumeBefore_=radio.volume();volumeChanged_=false;mf_=false;exitMfPending_=false;
     stage_=Stage::Starting;startAt_=now;initial_=initial;error_="";
     actions_=editing_=presets_=previewValid_=previewActive_=previewPending_=closing_=false;
@@ -49,13 +54,14 @@ public:
     if(stage_==Stage::Idle)return false;
     if(stage_==Stage::Starting){
       if(now-startAt_>=10000){fail("AUDIO / WLAN BUSY");return false;}
-      if(!ready||!wifiOff)return false;
+      if(!ready||(!wifiOff&&!remoteWifi_))return false;
       if(!radio.setAudioOutputState(true,!(sessionAudio_.amplifierEnabled&&!sessionAudio_.muted))){fail("AUDIO OUTPUT FAILED");return false;}
-      if(!service.enter(wifiOff)){radio.restoreAudioOutputState(sessionAudio_);fail("AUDIO INPUT UNAVAILABLE");return false;}
+      if(!service.enter(wifiOff,remoteWifi_)){radio.restoreAudioOutputState(sessionAudio_);fail("AUDIO INPUT UNAVAILABLE");return false;}
       stage_=Stage::Active;
       if(initial_>=0&&initial_<presetCount()){
         preset_=initial_;initial_=-1;
         if(capturePreview(radio))applyPreset(radio,service,true);
+        else if(remoteWifi_)fail("RADIO STATE UNAVAILABLE");
       }
       return false;
     }
@@ -136,6 +142,7 @@ private:
   enum class ApplyKind:uint8_t{None,Preview,Commit,Restore,ExitMf};
   Stage stage_=Stage::Idle;ApplyKind kind_=ApplyKind::None;
   bool actions_=false,editing_=false,presets_=false,closing_=false,mf_=false,audioSaved_=false,exitMfPending_=false,volumeChanged_=false;
+  bool remoteWifi_=false;
   bool previewValid_=false,previewActive_=false,previewPending_=false,previewWasMf_=false;
   uint8_t action_=0,preset_=0,appliedPreset_=0,volumeBefore_=0;int8_t initial_=-1;
   uint32_t startAt_=0,previewAt_=0,previewDial_=0;
@@ -175,6 +182,8 @@ private:
     service.resetDecoder();
     if(commit){
       if(!radio.restoreAudioOutputState(previewAudio_)){error_="AUDIO RESTORE FAILED";restorePreview(radio,service);return;}
+      // Remote presets remain scoped: restore the pre-session receiver on close.
+      if(remoteWifi_){presets_=actions_=false;return;}
       if(!mf_){ManualTuning::State candidate;if(!ManualTuning::captureState(radio,candidate)){error_="RADIO STATE UNAVAILABLE";restorePreview(radio,service);return;}lastNormal_=candidate;}
       previewValid_=previewActive_=previewPending_=false;presets_=actions_=false;
     }

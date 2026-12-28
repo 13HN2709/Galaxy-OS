@@ -887,6 +887,9 @@ const char* remoteAprsFailure=nullptr;
 const char* remoteWsprFailure=nullptr;
 const char* remoteLegacyFailure=nullptr;
 void stopRemoteAppFtx(){
+  if(wifi.appFtx().active()&&wifi.appFtx().legacyText()==3&&navtexSession.active()){
+    wifi.appFtx().requestStop();navtexSession.close(radio,navtexDecoder);return;
+  }
   if(wifi.appFtx().active()&&wifi.appFtx().legacyText()==1&&cwSession.active()){
     wifi.appFtx().requestStop();cwSession.close(radio,cwDecoder);return;
   }
@@ -925,6 +928,9 @@ void tickRemoteAppFtx(){
     }else if(session.legacyText()==2){
       if(!rttySession.active()){session.failed("decoder_ended");return;}
       if(rttySession.stage()==RttySession::Stage::Error){remoteLegacyFailure="decoder_start_failed";stopRemoteAppFtx();return;}
+    }else if(session.legacyText()==3){
+      if(!navtexSession.active()){session.failed("decoder_ended");return;}
+      if(navtexSession.stage()==NavtexSession::Stage::Error||navtexSession.remoteFailed()){remoteLegacyFailure="decoder_start_failed";stopRemoteAppFtx();return;}
     }else if(session.wspr()){
       if(!wsprSession.active()){session.failed("decoder_ended");return;}
       if(wsprSession.stage()==WsprSession::Stage::Error){remoteWsprFailure="decoder_start_failed";stopRemoteAppFtx();return;}
@@ -944,7 +950,7 @@ void tickRemoteAppFtx(){
     // One explicit owner-authorized volume request, in the normal loop.
     // Same operation as the existing local decoder volume menu.
     if(session.volumePending()){
-      const bool ok=radio.isReady()&&(session.legacyText()==1?cwSession.setRemoteVolume(radio,session.requestedVolume()):session.legacyText()==2?rttySession.setRemoteVolume(radio,session.requestedVolume()):session.wspr()?wsprSession.setRemoteVolume(radio,session.requestedVolume()):session.aprs()?hfAprsSession.setRemoteVolume(radio,session.requestedVolume()):session.olivia()?oliviaSession.setRemoteVolume(radio,session.requestedVolume()):session.psk()?pskSession.setRemoteVolume(radio,session.requestedVolume()):radio.setVolume(session.requestedVolume()));
+      const bool ok=radio.isReady()&&(session.legacyText()==1?cwSession.setRemoteVolume(radio,session.requestedVolume()):session.legacyText()==2?rttySession.setRemoteVolume(radio,session.requestedVolume()):session.legacyText()==3?navtexSession.setRemoteVolume(radio,session.requestedVolume()):session.wspr()?wsprSession.setRemoteVolume(radio,session.requestedVolume()):session.aprs()?hfAprsSession.setRemoteVolume(radio,session.requestedVolume()):session.olivia()?oliviaSession.setRemoteVolume(radio,session.requestedVolume()):session.psk()?pskSession.setRemoteVolume(radio,session.requestedVolume()):radio.setVolume(session.requestedVolume()));
       if(ok){if(!session.js8()&&!session.psk()&&!session.olivia()&&!session.aprs()&&!session.wspr()&&!session.legacyText()){volumeSavePending=true;lastObservedVolume=radio.volume();volumeChangedAtMs=millis();}display.notifyTuning();}
       session.completeVolume(ok&&radio.volume()==session.requestedVolume());
     }
@@ -960,6 +966,14 @@ void tickRemoteAppFtx(){
   if(fmAudioFft.active())fmAudioFft.exit();
   networkWorkers.requestStopAll();
   if(!networkWorkers.allRetired())return;
+  if(session.legacyText()==3){
+    const int8_t index=AppFtxSession::navtexHz(session.hz())?NavtexSession::indexForDial(session.hz()/1000):-1;
+    if(index<0){session.failed("preset_not_confirmed");return;}
+    performance.setFastWaterfallNetworkActive(true);performance.setFastWaterfallActive(true);
+    remoteLegacyFailure=nullptr;
+    if(!navtexSession.begin(radio,millis(),index,true)){session.failed("decoder_start_failed");return;}
+    session.started(false);display.notifyTuning();return;
+  }
   if(session.legacyText()){
     const bool isCw=session.legacyText()==1;
     int16_t index=-1;
@@ -1593,6 +1607,7 @@ void setup() {
   wifi.setAppAprsSource(&hfAprsDecoder);
   wifi.setAppWsprSource(&wsprDecoder);
   wifi.setAppCwRttySources(&cwDecoder,&rttyDecoder);
+  wifi.setAppNavtexSource(&navtexDecoder,&navtexSession);
   BootDiagnostics::printf("[BOOT][STAGE] before wifi.begin free_heap=%u max_block=%u", static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMaxAllocHeap()));
   wifi.begin();
   MemoryManager::logStage("WIFI_INIT_DONE");
@@ -1632,7 +1647,7 @@ void loop() {
   bool remoteReceiverBusy=bootSplashActive||!programmeMonitorAllowed()||rfSweep.ownsRadio()||manualRadioOwned()||cwTrainer.active()||webReceiver.busy()||wifi.appFtx().busy();
   tcpRemote.setReceiverBusy(remoteReceiverBusy);
   performance.setFastWaterfallNetworkActive(!wifi.isOff()||wifi.modeTransitionPending());
-  const bool remoteFtxActive=wifi.appFtx().active()&&(wifi.appFtx().legacyText()==1?cwSession.active():wifi.appFtx().legacyText()==2?rttySession.active():wifi.appFtx().wspr()?wsprSession.active():wifi.appFtx().aprs()?hfAprsSession.active():wifi.appFtx().olivia()?oliviaSession.active():wifi.appFtx().psk()?pskSession.active():wifi.appFtx().js8()?js8Session.active():(ftxDecoder.active()&&ftxDecoder.mode()==(wifi.appFtx().ft4()?FtxMode::FT4:FtxMode::FT8)));
+  const bool remoteFtxActive=wifi.appFtx().active()&&(wifi.appFtx().legacyText()==1?cwSession.active():wifi.appFtx().legacyText()==2?rttySession.active():wifi.appFtx().legacyText()==3?navtexSession.active():wifi.appFtx().wspr()?wsprSession.active():wifi.appFtx().aprs()?hfAprsSession.active():wifi.appFtx().olivia()?oliviaSession.active():wifi.appFtx().psk()?pskSession.active():wifi.appFtx().js8()?js8Session.active():(ftxDecoder.active()&&ftxDecoder.mode()==(wifi.appFtx().ft4()?FtxMode::FT4:FtxMode::FT8)));
   const bool appViewAllowed=!bootSplashActive&&!menuOpen&&!quickMenuActive&&
     (manualProgramAllowed()||remoteFtxActive)&&!manualRadioOwned()&&!rfSweep.active()&&!eibi.downloading()&&!eibiDownloadPending;
   wifi.prepareAppView(appViewAllowed);
@@ -3112,9 +3127,14 @@ void loop() {
       display.notifyTuning();
     }else if(!remoteRtty){menuOpen=true;menuPage=RttySession::kPage;}
   }else if(navtexSession.active()){
-    if(navtexSession.tick(radio,navtexDecoder,!fmAudioFft.active()&&!audioCapture.running()&&!cwDecoder.running()&&!rttyDecoder.running()&&!ftxDecoder.active()&&networkWorkers.allRetired(),wifi.isOff(),millis())){
-      restoreWifiAfterDecoder();closeMenuToRadio("NAVTEX decoder retired");display.notifyTuning();
-    }else{menuOpen=true;menuPage=NavtexSession::kPage;}
+    const bool remoteNavtex=wifi.appFtx().active()&&wifi.appFtx().legacyText()==3;
+    const bool ready=!fmAudioFft.active()&&!audioCapture.running()&&!cwDecoder.running()&&!rttyDecoder.running()&&!ftxDecoder.active()&&networkWorkers.allRetired()&&
+      (!remoteNavtex||(!wefaxDecoder.running()&&!js8Decoder.running()&&!pskDecoder.running()&&!hfAprsDecoder.running()&&!sstvDecoder.running()&&!oliviaDecoder.running()&&!wsprDecoder.running()&&!feldHellDecoder.running()&&!eibi.downloading()&&!eibiDownloadPending));
+    if(navtexSession.tick(radio,navtexDecoder,ready,wifi.isOff(),millis())){
+      if(remoteNavtex){if(remoteLegacyFailure)wifi.appFtx().failed(remoteLegacyFailure);else wifi.appFtx().ended();remoteLegacyFailure=nullptr;}
+      else{restoreWifiAfterDecoder();closeMenuToRadio("NAVTEX decoder retired");}
+      display.notifyTuning();
+    }else if(!remoteNavtex){menuOpen=true;menuPage=NavtexSession::kPage;}
   }else if(wefaxSession.active()){
     if(wefaxSession.tick(radio,wefaxDecoder,!fmAudioFft.active()&&!audioCapture.running()&&!cwDecoder.running()&&!rttyDecoder.running()&&!navtexDecoder.running()&&!ftxDecoder.active()&&networkWorkers.allRetired(),wifi.isOff(),millis())){
       restoreWifiAfterDecoder();closeMenuToRadio("WEFAX decoder retired");display.notifyTuning();

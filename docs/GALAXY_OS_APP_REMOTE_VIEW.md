@@ -106,3 +106,10 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 - [x] Extended host request-mode assertions; no manual build or hardware test started.
 - [ ] CI, real RX, lease loss/local encoder/stop, BFO/volume restore, WLAN/watchdog and FT8/4/JS8/PSK/Olivia/APRS/WSPR regression.
 - [ ] NAVTEX dedicated MF receiver, Feld-Hell, SSTV, WEFAX remain open.
+
+## NAVTEX remote (Dev)
+- [x] Add NAVTEX legacy mode 3, explicit remote-only WLAN admission, exact 489/517/4209 kHz USB dial whitelist for existing NAVTEX signal presets. MF uses the isolated NAVTEX tuner path; no widening of ordinary SSB controls. NAVTEX receiver captures pre-session state and restores on stop/lease loss/local encoder, retains owner until retirement. No change to DSP, sample loop, timing/pause or shared ADC.
+- [x] Publish only existing 512-character cache and actual SITOR-B signal/sync, inverted polarity, B1/B2/B3B4 and open status after preset application. No FFT, no inferred station location, no fabricated SNR/gaps. Session-local volume and existing recovery path.
+- [x] #242 and app #22 CI passed (four image digests, signed APK, permissions); no physical CW/RTTY test yet. Added exact NAVTEX request host assertions, no manual build started.
+- [ ] CI, device starts for all three dials, actual messages and header/volume, stop while starting, restoration (including MF to FM/HF), AP-only stability and regression.
+- [ ] Remaining Feld-Hell, SSTV and WEFAX image/raster export without FFT.

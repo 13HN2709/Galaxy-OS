@@ -5,11 +5,11 @@
 #include <new>
 #include <string.h>
 
-bool NavtexService::enter(bool wifiOff){
+bool NavtexService::enter(bool wifiOff,bool remoteWifi){
 #if defined(LILYGO_SI473X)
-  (void)wifiOff;return false;
+  (void)wifiOff;(void)remoteWifi;return false;
 #else
-  if(!wifiOff||running()||active()||!retire())return false;
+  if((!wifiOff&&!remoteWifi)||running()||active()||!retire())return false;
   lock_=xSemaphoreCreateMutex();if(!lock_)return false;
   void* memory=MemoryManager::allocate(sizeof(Buffers),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT,"NAVTEX decoder");
   if(!memory){release();return false;}

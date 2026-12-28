@@ -14,6 +14,7 @@
 #include "../digital/wspr/WsprService.h"
 #include "../cw/CwDecoderService.h"
 #include "../digital/rtty/RttyService.h"
+#include "../digital/navtex/NavtexSession.h"
 #include "../system/MemoryManager.h"
 #include <mbedtls/base64.h>
 #include <math.h>
@@ -499,12 +500,12 @@ void WifiClient::handleAppFtx(bool write){
       const uint8_t psk=mode=="PSK31"?31:mode=="PSK63"?63:mode=="PSK125"?125:0;
       const uint8_t olivia=mode=="OLIVIA"?1:mode=="CONTESTIA"?2:0;
       const bool aprs=mode=="HFAPRS",wspr=mode=="WSPR";
-      const uint8_t legacyText=mode=="CW"?1:mode=="RTTY"?2:0;
-      if(!GalaxyWeb::number(server_.arg("freq"),hz)||(engine!="original"&&engine!="fft")||(mode!="FT8"&&!ft4&&!js8&&!psk&&!olivia&&!aprs&&!wspr&&!legacyText)||((ft4||js8||psk||olivia||aprs||wspr||legacyText)&&engine!="original")||(js8&&!appJs8Source_)||(psk&&!appPskSource_)||(olivia&&!appOliviaSource_)||(aprs&&!appAprsSource_)||(wspr&&!appWsprSource_)||(legacyText==1&&!appCwSource_)||(legacyText==2&&!appRttySource_)){
+      const uint8_t legacyText=mode=="CW"?1:mode=="RTTY"?2:mode=="NAVTEX"?3:0;
+      if(!GalaxyWeb::number(server_.arg("freq"),hz)||(engine!="original"&&engine!="fft")||(mode!="FT8"&&!ft4&&!js8&&!psk&&!olivia&&!aprs&&!wspr&&!legacyText)||((ft4||js8||psk||olivia||aprs||wspr||legacyText)&&engine!="original")||(js8&&!appJs8Source_)||(psk&&!appPskSource_)||(olivia&&!appOliviaSource_)||(aprs&&!appAprsSource_)||(wspr&&!appWsprSource_)||(legacyText==1&&!appCwSource_)||(legacyText==2&&!appRttySource_)||(legacyText==3&&(!appNavtexSource_||!appNavtexController_||!AppFtxSession::navtexHz(hz)))){
         server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;
       }
       if(!webReceiver_||!webReceiver_->canQueue()||appFtxSource_->active()||
-         webReceiver_->actualHz()!=hz||WebReceiver::atsMode(webReceiver_->snapshot().modulation)!=2||
+         (legacyText!=3&&(webReceiver_->actualHz()!=hz||WebReceiver::atsMode(webReceiver_->snapshot().modulation)!=2))||
          !appFtx_.queue(hz,engine=="fft",millis(),ft4,js8,psk,olivia,aprs,wspr,legacyText)){
         server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;
       }
@@ -532,7 +533,7 @@ void WifiClient::handleAppFtx(bool write){
     if(action=="volume"){
       uint32_t value=0;
       if(!GalaxyWeb::number(server_.arg("volume"),value)||value>63){server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;}
-      if((!appFtxSource_->active()&&!(appFtx_.js8()&&appJs8Source_&&appJs8Source_->active())&&!(appFtx_.psk()&&appPskSource_&&appPskSource_->active())&&!(appFtx_.olivia()&&appOliviaSource_&&appOliviaSource_->active())&&!(appFtx_.aprs()&&appAprsSource_&&appAprsSource_->active())&&!(appFtx_.wspr()&&appWsprSource_&&appWsprSource_->active())&&!(appFtx_.legacyText()==1&&appCwSource_&&appCwSource_->active())&&!(appFtx_.legacyText()==2&&appRttySource_&&appRttySource_->active()))||!appFtx_.queueVolume(value)){server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;}
+      if((!appFtxSource_->active()&&!(appFtx_.js8()&&appJs8Source_&&appJs8Source_->active())&&!(appFtx_.psk()&&appPskSource_&&appPskSource_->active())&&!(appFtx_.olivia()&&appOliviaSource_&&appOliviaSource_->active())&&!(appFtx_.aprs()&&appAprsSource_&&appAprsSource_->active())&&!(appFtx_.wspr()&&appWsprSource_&&appWsprSource_->active())&&!(appFtx_.legacyText()==1&&appCwSource_&&appCwSource_->active())&&!(appFtx_.legacyText()==2&&appRttySource_&&appRttySource_->active())&&!(appFtx_.legacyText()==3&&appNavtexSource_&&appNavtexSource_->active()&&appNavtexController_&&appNavtexController_->remoteReady()))||!appFtx_.queueVolume(value)){server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;}
       server_.send(202,"application/json",String("{\"version\":1,\"volume_request_id\":")+appFtx_.volumeRequestId()+"}");return;
     }
     if(action=="stop"){appFtx_.requestStop();server_.send(202,"application/json","{\"version\":1,\"state\":\"stopping\"}");return;}
@@ -541,6 +542,7 @@ void WifiClient::handleAppFtx(bool write){
   const bool active=appFtx_.active()&&!appFtx_.js8()&&!appFtx_.psk()&&!appFtx_.olivia()&&!appFtx_.aprs()&&!appFtx_.wspr()&&!appFtx_.legacyText()&&appFtxSource_->active();
   const bool cw=appFtx_.active()&&appFtx_.legacyText()==1&&appCwSource_&&appCwSource_->active();
   const bool rtty=appFtx_.active()&&appFtx_.legacyText()==2&&appRttySource_&&appRttySource_->active();
+  const bool navtex=appFtx_.active()&&appFtx_.legacyText()==3&&appNavtexSource_&&appNavtexSource_->active()&&appNavtexController_&&appNavtexController_->remoteReady();
   const bool wspr=appFtx_.active()&&appFtx_.wspr()&&appWsprSource_&&appWsprSource_->active();
   const bool aprs=appFtx_.active()&&appFtx_.aprs()&&appAprsSource_&&appAprsSource_->active();
   const bool olivia=appFtx_.active()&&appFtx_.olivia()&&appOliviaSource_&&appOliviaSource_->active();
@@ -549,7 +551,7 @@ void WifiClient::handleAppFtx(bool write){
   static Js8RxService::Status js8Status{};
   if(js8)appJs8Source_->snapshot(js8Status);else js8Status.count=0;
   char prefix[800];
-  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"state\":\"%s\",\"reason\":\"%s\",\"engine\":\"%s\",\"mode\":\"%s\",\"remote_ft4\":true,\"remote_js8\":true,\"remote_psk\":true,\"remote_olivia\":true,\"remote_aprs\":true,\"remote_wspr\":true,\"remote_cw_rtty\":true,\"gaps_available\":%s,\"phone_clock\":true,\"utc_valid\":%s,\"utc_ms\":%lld,\"router_connected\":%s,\"hz\":%lu,\"offline\":%s,\"completed_slots\":%lu,\"decoded_slots\":%lu,\"dropped_blocks\":%lu,\"volume_control\":true,\"volume_request_id\":%lu,\"volume_completed_id\":%lu,\"volume_result\":%d,\"messages\":[",
+  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"state\":\"%s\",\"reason\":\"%s\",\"engine\":\"%s\",\"mode\":\"%s\",\"remote_ft4\":true,\"remote_js8\":true,\"remote_psk\":true,\"remote_olivia\":true,\"remote_aprs\":true,\"remote_wspr\":true,\"remote_cw_rtty\":true,\"remote_navtex\":true,\"gaps_available\":%s,\"phone_clock\":true,\"utc_valid\":%s,\"utc_ms\":%lld,\"router_connected\":%s,\"hz\":%lu,\"offline\":%s,\"completed_slots\":%lu,\"decoded_slots\":%lu,\"dropped_blocks\":%lu,\"volume_control\":true,\"volume_request_id\":%lu,\"volume_completed_id\":%lu,\"volume_result\":%d,\"messages\":[",
     appFtx_.state(),appFtx_.reason(),appFtx_.fft()?"fft":"original",appFtx_.modeName(),appFtx_.legacyText()?"false":"true",
     webReceiver_&&webReceiver_->clock()&&webReceiver_->clock()->synchronized()?"true":"false",webReceiver_&&webReceiver_->clock()?(long long)webReceiver_->clock()->utcEpochMillis():0LL,connected()?"true":"false",(unsigned long)appFtx_.hz(),
     appFtx_.offline()?"true":"false",
@@ -620,6 +622,15 @@ void WifiClient::handleAppFtx(bool write){
       row+=metrics;server_.sendContent(row);
     }
     server_.sendContent("}");
+  }
+  if(navtex){
+    // Published text and genuine SITOR-B header, not simulated quality or gaps.
+    const auto h=appNavtexSource_->header();
+    char metrics[256];
+    snprintf(metrics,sizeof(metrics),",\"stream\":{\"locked\":%s,\"nav_synced\":%s,\"polarity\":%u,\"nav_station\":\"%c\",\"nav_type\":\"%c\",\"nav_serial\":%u,\"nav_open\":%s,\"text\":\"",
+      appNavtexSource_->signal()?"true":"false",appNavtexSource_->synced()?"true":"false",appNavtexSource_->inverted()?1u:0u,
+      h.station>='A'&&h.station<='Z'?h.station:'-',h.type>='A'&&h.type<='Z'?h.type:'-',(unsigned)h.serial,h.open?"true":"false");
+    server_.sendContent(metrics);server_.sendContent(GalaxyWeb::json(appNavtexSource_->text()));server_.sendContent("\"}");
   }
   if(cw||rtty){
     // Existing main-loop published text and actual signal metrics; no spectrum or invented audio gap count.
