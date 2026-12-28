@@ -5,11 +5,11 @@
 #include <sys/time.h>
 #include <new>
 
-bool WsprService::enter(bool wifiOff,bool utcValid,bool paused){
+bool WsprService::enter(bool wifiOff,bool utcValid,bool paused,bool remoteWifi){
 #if defined(LILYGO_SI473X)
-  (void)wifiOff;(void)utcValid;(void)paused;return false;
+  (void)wifiOff;(void)utcValid;(void)paused;(void)remoteWifi;return false;
 #else
-  if(!wifiOff||!utcValid||running()||active()||!retire())return false;
+  if((!wifiOff&&!remoteWifi)||!utcValid||running()||active()||!retire())return false;
   if(clockPoint().utcUs<wspr::kValidUtcUs)return false;
   constexpr uint32_t caps=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
   constexpr size_t reserve=256*1024;

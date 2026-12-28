@@ -93,3 +93,9 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 - [x] Host session assertions for HF APRS exclusivity; no manual build or hardware test started.
 - [ ] CI, radio-packet reception, UTC notice on NTP/phone/manual validity, cancel/volume/WiFi stability and FT8/4/JS8/PSK/Olivia regression. User reported correct UTC in Physics with firm WiFi; no FT4 decode confirmed.
 - [ ] Remaining WSPR, CW, RTTY, NAVTEX, Feld-Hell, SSTV, WEFAX.
+
+## WSPR remote (Dev)
+- [x] Existing ten exact USB presets; explicit remote-only WLAN admission, UTC must be valid before start, local WLAN-off behaviour remains. Existing resource guards, owner lease, stop and session-local volume restore. No slot-lifecycle, sampling or DSP changes.
+- [x] Export actual cached stage/countdown/receive progress/outcome/work/gaps/aborted and latest Type-1 result (call/grid/reported transmit dBm/quality/audio Hz/DT/sync/disagreements). No claimed RF SNR, no FFT and no spot uploads. App history deduplicates observed slots.
+- [ ] CI and real-device WSPR timing/UTC/abort/lease/volume/regression; under WLAN the original engine may reject slots with audio gaps or UTC changes, never relax these checks. App #20 external Maven 429 remains uncompiled until next package passes.
+- [ ] CW, RTTY, NAVTEX, Feld-Hell, SSTV, WEFAX remain open.

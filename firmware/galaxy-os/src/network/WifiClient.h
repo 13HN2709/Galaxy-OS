@@ -19,6 +19,7 @@ class Js8RxService;
 class Psk31Service;
 class OliviaService;
 class HfAprsService;
+class WsprService;
 struct FtxUiState;
 namespace CwTrainer { class Service; }
 
@@ -62,6 +63,7 @@ public:
   void setAppPskSource(const Psk31Service* source){appPskSource_=source;}
   void setAppOliviaSource(const OliviaService* source){appOliviaSource_=source;}
   void setAppAprsSource(const HfAprsService* source){appAprsSource_=source;}
+  void setAppWsprSource(const WsprService* source){appWsprSource_=source;}
   AppFtxSession& appFtx(){return appFtx_;}
   void update(bool timeSynchronized = false);
   bool connected() const;
@@ -95,6 +97,7 @@ private:
   const Psk31Service* appPskSource_=nullptr;
   const OliviaService* appOliviaSource_=nullptr;
   const HfAprsService* appAprsSource_=nullptr;
+  const WsprService* appWsprSource_=nullptr;
   const FtxUiState* appFtxUi_=nullptr;
   uint32_t appLastFtxWaterfall_=0;
   bool appViewAllowed_=false;

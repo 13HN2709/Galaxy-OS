@@ -21,7 +21,7 @@ struct WsprStatus {
 // service, no network/spot upload, no changes to system clock.
 class WsprService {
 public:
-  bool enter(bool wifiOff,bool utcValid,bool paused=false);
+  bool enter(bool wifiOff,bool utcValid,bool paused=false,bool remoteWifi=false);
   void exit(){active_.store(false);}
   bool retire();
   bool running()const{return running_.load();}

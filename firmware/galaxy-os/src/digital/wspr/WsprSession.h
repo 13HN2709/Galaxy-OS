@@ -24,15 +24,17 @@ inline const DecoderFrequencyPreset* presetAt(uint8_t wanted){
 class Controller {
 public:
   bool active()const{return stage_!=Stage::Idle;}
-  bool needsWifiOff()const{return stage_==Stage::Starting;}
+  bool needsWifiOff()const{return stage_==Stage::Starting&&!remoteWifi_;}
   void wifiFailed(WsprService& service){fail(GalaxyLocale::DecoderText::ErrAudioWifi,service);}
-  bool begin(RadioCore& radio,uint32_t now){
+  bool begin(RadioCore& radio,uint32_t now,bool remoteWifi=false){
     if(active()||!radio.isReady())return false;
-    stage_=Stage::WaitingUtc;startAt_=now;volumeBefore_=radio.volume();volumeChanged_=false;
+    remoteWifi_=remoteWifi;stage_=Stage::WaitingUtc;startAt_=now;volumeBefore_=radio.volume();volumeChanged_=false;
     actions_=editing_=presets_=closing_=false;action_=preset_=0;
     previewValid_=previewPending_=previewActive_=false;applyKind_=ApplyKind::None;
     error_="";return true;
   }
+  Stage stage()const{return stage_;}
+  bool setRemoteVolume(RadioCore& radio,uint8_t value){if(!remoteWifi_||stage_!=Stage::Active||value>63||!radio.setVolume(value))return false;volumeChanged_=true;return true;}
   View view(const RadioCore& radio,const WsprService& service)const{
     View v;v.stage=stage_;v.actions=actions_;v.editing=editing_;v.presets=presets_;
     v.usb=radio.snapshot().modulation==RadioModulation::USB;
@@ -61,8 +63,8 @@ public:
     if(stage_==Stage::Starting){
       if(!utcValid){fail(WsprNeedUtc,service);return false;}
       if(now-startAt_>=15000){fail(ErrAudioWifi,service);return false;}
-      if(!resourcesReady||!wifiOff)return false;
-      if(!service.enter(wifiOff,utcValid,!isUsb(radio))){fail(ErrPsram,service);return false;}
+      if(!resourcesReady||(!wifiOff&&!remoteWifi_))return false;
+      if(!service.enter(wifiOff,utcValid,!isUsb(radio),remoteWifi_)){fail(ErrPsram,service);return false;}
       stage_=Stage::Active;return false;
     }
     service.update(now);
@@ -162,6 +164,7 @@ public:
 private:
   enum class ApplyKind:uint8_t{None,Preview,Commit,Restore};
   Stage stage_=Stage::Idle;ApplyKind applyKind_=ApplyKind::None;
+  bool remoteWifi_=false;
   bool actions_=false,editing_=false,presets_=false,closing_=false,volumeChanged_=false;
   bool previewValid_=false,previewPending_=false,previewActive_=false;
   uint8_t action_=0,preset_=0,appliedPreset_=0,volumeBefore_=0;
