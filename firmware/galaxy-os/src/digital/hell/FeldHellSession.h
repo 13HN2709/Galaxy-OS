@@ -25,8 +25,11 @@ inline const DecoderFrequencyPreset* presetAt(uint8_t wanted){
 class Controller {
 public:
   bool active()const{return stage_!=Stage::Idle;}
-  bool begin(RadioCore& radio,uint32_t now){
+  Stage stage()const{return stage_;}
+  bool setRemoteVolume(RadioCore& radio,uint8_t v){if(!remoteWifi_||stage_!=Stage::Active||!radio.setVolume(v))return false;volumeChanged_=true;return true;}
+  bool begin(RadioCore& radio,uint32_t now,bool remoteWifi=false){
     if(active()||!radio.isReady())return false;
+    remoteWifi_=remoteWifi;
     stage_=Stage::Starting;startAt_=now;volumeBefore_=radio.volume();volumeChanged_=false;
     actions_=editing_=presets_=closing_=false;action_=preset_=0;
     previewValid_=previewPending_=previewActive_=false;applyKind_=ApplyKind::None;
@@ -54,8 +57,8 @@ public:
     if(stage_==Stage::Idle)return false;
     if(stage_==Stage::Starting){
       if(now-startAt_>=15000){fail(ErrAudioWifi,service);return false;}
-      if(!resourcesReady||!wifiOff)return false;
-      if(!service.enter(wifiOff,!isUsb(radio))){fail(ErrPsram,service);return false;}
+      if(!resourcesReady||(!wifiOff&&!remoteWifi_))return false;
+      if(!service.enter(wifiOff,!isUsb(radio),remoteWifi_)){fail(ErrPsram,service);return false;}
       stage_=Stage::Active;return false;
     }
     service.update(now);
@@ -155,6 +158,7 @@ private:
   enum class ApplyKind:uint8_t{None,Preview,Commit,Restore};
   Stage stage_=Stage::Idle;ApplyKind applyKind_=ApplyKind::None;
   bool actions_=false,editing_=false,presets_=false,closing_=false,volumeChanged_=false;
+  bool remoteWifi_=false;
   bool previewValid_=false,previewPending_=false,previewActive_=false;
   uint8_t action_=0,preset_=0,appliedPreset_=0,volumeBefore_=0;
   uint32_t startAt_=0,previewAt_=0;

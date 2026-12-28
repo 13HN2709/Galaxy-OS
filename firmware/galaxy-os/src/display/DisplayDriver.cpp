@@ -1942,7 +1942,7 @@ void DisplayDriver::renderAppView(const RadioSnapshot& s,uint32_t hz,uint8_t vol
     c.drawString(frequency,width/2,69);
     c.setFont(&lgfx::fonts::Font2);c.setTextColor(muted,bg);c.drawString(fm?"MHz":"kHz",width/2,96);
     c.setTextColor(WHITE,bg);c.drawString(details,width/2,116);c.drawString(levels,width/2,136);
-    c.setTextColor(green,bg);c.drawString(busy?"RADIO BUSY":ft8?(legacyText==1?"CW TO APP":legacyText==2?"RTTY TO APP":legacyText==3?"NAVTEX TO APP":wspr?"WSPR TO APP":aprs?"HF APRS TO APP":olivia==1?"OLIVIA TO APP":olivia==2?"CONTESTIA TO APP":psk==31?"PSK31 TO APP":psk==63?"PSK63 TO APP":psk==125?"PSK125 TO APP":js8?"JS8 TO APP":ft4?"FT4 TO APP":"FT8 TO APP"):fft?"AUDIO FFT TO APP":"APP REMOTE  |  RX",width/2,154);
+    c.setTextColor(green,bg);c.drawString(busy?"RADIO BUSY":ft8?(legacyText==1?"CW TO APP":legacyText==2?"RTTY TO APP":legacyText==3?"NAVTEX TO APP":legacyText==4?"FELD-HELL TO APP":wspr?"WSPR TO APP":aprs?"HF APRS TO APP":olivia==1?"OLIVIA TO APP":olivia==2?"CONTESTIA TO APP":psk==31?"PSK31 TO APP":psk==63?"PSK63 TO APP":psk==125?"PSK125 TO APP":js8?"JS8 TO APP":ft4?"FT4 TO APP":"FT8 TO APP"):fft?"AUDIO FFT TO APP":"APP REMOTE  |  RX",width/2,154);
     if(notice&&notice->kind==WifiNoticeView::kUtcReady)drawWifiNoticeOverlay(c,*notice);
     c.setTextDatum(TL_DATUM);
   };

@@ -113,3 +113,11 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 - [x] #242 and app #22 CI passed (four image digests, signed APK, permissions); no physical CW/RTTY test yet. Added exact NAVTEX request host assertions, no manual build started.
 - [ ] CI, device starts for all three dials, actual messages and header/volume, stop while starting, restoration (including MF to FM/HF), AP-only stability and regression.
 - [ ] Remaining Feld-Hell, SSTV and WEFAX image/raster export without FFT.
+
+## Feld-Hell remote (Dev)
+- [x] #243 NAVTEX and #23 app CI verified (all 4 image digests, signed APK, existing permissions); hardware tests open.
+- [x] Feld-Hell mode 4 uses the 14 exact existing USB presets, verified dial, existing tuning and session controller, remote-only WLAN admission and existing cooperative retirement and session-local volume. No modification of sampling, decoder, gap detection or DSP.
+- [x] Export the main-loop published rolling raster (144 columns max, 14 bottom-first ink bytes and one explicit discontinuity byte per column). Bounded hexadecimal chunks, max 4320 characters, no extra FFT/capture/raster allocation. Actual signal, level, center, pause and existing gap counter. Receiver data not text/OCR.
+- [x] Host session mode checks; no manual build or hardware test started.
+- [ ] CI, live Feld-Hell reception, local encoder/lease loss and stop/volume, expected gaps with WLAN, memory and regression tests.
+- [ ] Remaining SSTV Robot36/Martin M1 and WEFAX image export.

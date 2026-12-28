@@ -23,6 +23,7 @@ class WsprService;
 class CwDecoderService;
 class RttyService;
 class NavtexService;
+class FeldHellService;
 namespace NavtexSession { class Controller; }
 struct FtxUiState;
 namespace CwTrainer { class Service; }
@@ -70,6 +71,7 @@ public:
   void setAppWsprSource(const WsprService* source){appWsprSource_=source;}
   void setAppCwRttySources(const CwDecoderService* cw,const RttyService* rtty){appCwSource_=cw;appRttySource_=rtty;}
   void setAppNavtexSource(const NavtexService* source,const NavtexSession::Controller* controller){appNavtexSource_=source;appNavtexController_=controller;}
+  void setAppFeldHellSource(const FeldHellService* source){appFeldHellSource_=source;}
   AppFtxSession& appFtx(){return appFtx_;}
   void update(bool timeSynchronized = false);
   bool connected() const;
@@ -107,6 +109,7 @@ private:
   const CwDecoderService* appCwSource_=nullptr;
   const RttyService* appRttySource_=nullptr;
   const NavtexService* appNavtexSource_=nullptr;
+  const FeldHellService* appFeldHellSource_=nullptr;
   const NavtexSession::Controller* appNavtexController_=nullptr;
   const FtxUiState* appFtxUi_=nullptr;
   uint32_t appLastFtxWaterfall_=0;

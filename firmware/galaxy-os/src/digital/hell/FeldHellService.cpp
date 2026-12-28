@@ -4,11 +4,11 @@
 #include <esp_timer.h>
 #include <new>
 
-bool FeldHellService::enter(bool wifiOff,bool paused){
+bool FeldHellService::enter(bool wifiOff,bool paused,bool remoteWifi){
 #if defined(LILYGO_SI473X)
-  (void)wifiOff;(void)paused;return false; // GPIO11 is SPI on this profile.
+  (void)wifiOff;(void)paused;(void)remoteWifi;return false; // GPIO11 is SPI on this profile.
 #else
-  if(!wifiOff||running()||active()||!retire())return false;
+  if((!wifiOff&&!remoteWifi)||running()||active()||!retire())return false;
   constexpr uint32_t caps=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
   if(ESP.getFreePsram()<sizeof(Data)+256*1024||
      heap_caps_get_largest_free_block(caps)<sizeof(Data))return false;

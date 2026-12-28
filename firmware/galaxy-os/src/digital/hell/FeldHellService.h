@@ -12,7 +12,7 @@ struct FeldHellStatus {
 };
 class FeldHellService {
 public:
-  bool enter(bool wifiOff,bool paused=false);
+  bool enter(bool wifiOff,bool paused=false,bool remoteWifi=false);
   void exit(){active_.store(false);}
   bool retire();
   bool running()const{return running_.load();}
