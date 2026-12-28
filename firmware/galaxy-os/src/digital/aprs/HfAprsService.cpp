@@ -5,11 +5,11 @@
 #include <cstdio>
 #include <cmath>
 
-bool HfAprsService::enter(bool wifiOff,bool paused){
+bool HfAprsService::enter(bool wifiOff,bool paused,bool remoteWifi){
 #if defined(LILYGO_SI473X)
-  (void)wifiOff;(void)paused;return false; // GPIO11 is SPI MOSI on that profile.
+  (void)wifiOff;(void)paused;(void)remoteWifi;return false; // GPIO11 is SPI MOSI on that profile.
 #else
-  if(!wifiOff||running()||active()||!retire())return false;
+  if((!wifiOff&&!remoteWifi)||running()||active()||!retire())return false;
   lock_=xSemaphoreCreateMutex();if(!lock_)return false;
   tone_=1700;paused_=paused;text_[0]=shown_[0]=0;level_=shownLevel_=0;
   shownSignal_=false;frames_=crcErrors_=shownFrames_=shownCrcErrors_=0;lastUi_=0;dc_=2048;

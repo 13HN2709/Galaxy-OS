@@ -6,9 +6,9 @@ class AppFtxSession {
 public:
   enum class Stage:uint8_t{Idle,Queued,Active,Failed};
   static constexpr uint32_t kTimeoutMs=8000;
-  bool queue(uint32_t hz,bool fft,uint32_t now,bool ft4=false,bool js8=false,uint8_t psk=0,uint8_t olivia=0){
-    if(olivia>2||(olivia&&(ft4||js8||psk||fft))||busy()||hz<1800000||hz>30000000||((ft4||js8||psk)&&fft)||(ft4&&js8)||(psk&&(ft4||js8||(psk!=31&&psk!=63&&psk!=125))))return false;
-    hz_=hz;fft_=fft;ft4_=ft4;js8_=js8;psk_=psk;olivia_=olivia;queuedAt_=now;stage_=Stage::Queued;stop_=false;reason_="";return true;
+  bool queue(uint32_t hz,bool fft,uint32_t now,bool ft4=false,bool js8=false,uint8_t psk=0,uint8_t olivia=0,bool aprs=false){
+    if((aprs&&(ft4||js8||psk||olivia||fft))||olivia>2||(olivia&&(ft4||js8||psk||fft))||busy()||hz<1800000||hz>30000000||((ft4||js8||psk)&&fft)||(ft4&&js8)||(psk&&(ft4||js8||(psk!=31&&psk!=63&&psk!=125))))return false;
+    hz_=hz;fft_=fft;ft4_=ft4;js8_=js8;psk_=psk;olivia_=olivia;aprs_=aprs;queuedAt_=now;stage_=Stage::Queued;stop_=false;reason_="";return true;
   }
   bool queued()const{return stage_==Stage::Queued;}
   bool active()const{return stage_==Stage::Active;}
@@ -20,7 +20,8 @@ public:
   bool js8()const{return js8_;}
   uint8_t psk()const{return psk_;}
   uint8_t olivia()const{return olivia_;}
-  const char* modeName()const{return olivia_==1?"OLIVIA":olivia_==2?"CONTESTIA":psk_==31?"PSK31":psk_==63?"PSK63":psk_==125?"PSK125":js8_?"JS8":ft4_?"FT4":"FT8";}
+  bool aprs()const{return aprs_;}
+  const char* modeName()const{return aprs_?"HFAPRS":olivia_==1?"OLIVIA":olivia_==2?"CONTESTIA":psk_==31?"PSK31":psk_==63?"PSK63":psk_==125?"PSK125":js8_?"JS8":ft4_?"FT4":"FT8";}
   uint32_t hz()const{return hz_;}
   const char* reason()const{return reason_;}
   bool offline()const{return offline_;}
@@ -44,7 +45,7 @@ public:
 private:
   Stage stage_=Stage::Idle;
   uint32_t hz_=0,queuedAt_=0;
-  bool fft_=false,ft4_=false,js8_=false,stop_=false,offline_=false;
+  bool fft_=false,ft4_=false,js8_=false,aprs_=false,stop_=false,offline_=false;
   const char* reason_="";
   uint32_t volumeRequest_=0,volumeCompleted_=0;
   uint8_t volume_=0,psk_=0,olivia_=0;

@@ -86,3 +86,10 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 - [x] Published cached text tail (384 chars), true quality/lock/error/gaps/overflows, no invented ADC or RF SNR, no spectrum export. Host request-state assertions extended.
 - [ ] CI and physical tests: original/remote modes, actual RX, volume, stop, lease loss, PSK/JS8/FT8/FT4 regression and WDT. No hardware/build manually started.
 - [ ] Optional remote tone control; pending HF APRS, WSPR, CW, RTTY, NAVTEX, Feld-Hell, SSTV, WEFAX.
+
+## HF APRS 300 Bd and UTC-ready notice (Dev)
+- [x] HF APRS remote capability and original three exact USB presets, explicit remote-only admission, existing radio owner/worker retirement, volume restore; no ADC/capture/DSP changes. Published latest CRC-validated packet with genuine sequence, CRC failures, ADC level, tone and gaps. No position inference or FFT. Snapshot polling may miss packets.
+- [x] UTC OK popup (HH:MM UTC, 3.5 s, nonblocking) on first valid UTC transition, including App-Connected view; normal radio waits for splash/menu/WLAN/EiBi notice to clear. No assertion of NTP vs phone vs manual source; no change to clock rules or decoder execution.
+- [x] Host session assertions for HF APRS exclusivity; no manual build or hardware test started.
+- [ ] CI, radio-packet reception, UTC notice on NTP/phone/manual validity, cancel/volume/WiFi stability and FT8/4/JS8/PSK/Olivia regression. User reported correct UTC in Physics with firm WiFi; no FT4 decode confirmed.
+- [ ] Remaining WSPR, CW, RTTY, NAVTEX, Feld-Hell, SSTV, WEFAX.

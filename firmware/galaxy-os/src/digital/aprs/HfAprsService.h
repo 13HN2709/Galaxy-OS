@@ -8,7 +8,7 @@
 // Dedicated 300 Bd HF RX; never shares GPIO11 with another decoder.
 class HfAprsService {
 public:
-  bool enter(bool wifiOff,bool paused);
+  bool enter(bool wifiOff,bool paused,bool remoteWifi=false);
   void exit(){active_.store(false);}
   bool retire();
   bool running()const{return running_.load();}

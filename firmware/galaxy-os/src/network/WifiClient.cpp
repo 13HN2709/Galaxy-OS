@@ -10,6 +10,7 @@
 #include "../digital/js8/Js8RxService.h"
 #include "../digital/psk/Psk31Service.h"
 #include "../digital/olivia/OliviaService.h"
+#include "../digital/aprs/HfAprsService.h"
 #include "../system/MemoryManager.h"
 #include <mbedtls/base64.h>
 #include <math.h>
@@ -494,12 +495,13 @@ void WifiClient::handleAppFtx(bool write){
       const bool ft4=mode=="FT4",js8=mode=="JS8";
       const uint8_t psk=mode=="PSK31"?31:mode=="PSK63"?63:mode=="PSK125"?125:0;
       const uint8_t olivia=mode=="OLIVIA"?1:mode=="CONTESTIA"?2:0;
-      if(!GalaxyWeb::number(server_.arg("freq"),hz)||(engine!="original"&&engine!="fft")||(mode!="FT8"&&!ft4&&!js8&&!psk&&!olivia)||((ft4||js8||psk||olivia)&&engine!="original")||(js8&&!appJs8Source_)||(psk&&!appPskSource_)||(olivia&&!appOliviaSource_)){
+      const bool aprs=mode=="HFAPRS";
+      if(!GalaxyWeb::number(server_.arg("freq"),hz)||(engine!="original"&&engine!="fft")||(mode!="FT8"&&!ft4&&!js8&&!psk&&!olivia&&!aprs)||((ft4||js8||psk||olivia||aprs)&&engine!="original")||(js8&&!appJs8Source_)||(psk&&!appPskSource_)||(olivia&&!appOliviaSource_)||(aprs&&!appAprsSource_)){
         server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;
       }
       if(!webReceiver_||!webReceiver_->canQueue()||appFtxSource_->active()||
          webReceiver_->actualHz()!=hz||WebReceiver::atsMode(webReceiver_->snapshot().modulation)!=2||
-         !appFtx_.queue(hz,engine=="fft",millis(),ft4,js8,psk,olivia)){
+         !appFtx_.queue(hz,engine=="fft",millis(),ft4,js8,psk,olivia,aprs)){
         server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;
       }
       server_.send(202,"application/json","{\"version\":1,\"state\":\"queued\"}");return;
@@ -526,25 +528,26 @@ void WifiClient::handleAppFtx(bool write){
     if(action=="volume"){
       uint32_t value=0;
       if(!GalaxyWeb::number(server_.arg("volume"),value)||value>63){server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;}
-      if((!appFtxSource_->active()&&!(appFtx_.js8()&&appJs8Source_&&appJs8Source_->active())&&!(appFtx_.psk()&&appPskSource_&&appPskSource_->active())&&!(appFtx_.olivia()&&appOliviaSource_&&appOliviaSource_->active()))||!appFtx_.queueVolume(value)){server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;}
+      if((!appFtxSource_->active()&&!(appFtx_.js8()&&appJs8Source_&&appJs8Source_->active())&&!(appFtx_.psk()&&appPskSource_&&appPskSource_->active())&&!(appFtx_.olivia()&&appOliviaSource_&&appOliviaSource_->active())&&!(appFtx_.aprs()&&appAprsSource_&&appAprsSource_->active()))||!appFtx_.queueVolume(value)){server_.send(409,"application/json","{\"version\":1,\"state\":\"busy\"}");return;}
       server_.send(202,"application/json",String("{\"version\":1,\"volume_request_id\":")+appFtx_.volumeRequestId()+"}");return;
     }
     if(action=="stop"){appFtx_.requestStop();server_.send(202,"application/json","{\"version\":1,\"state\":\"stopping\"}");return;}
     server_.send(422,"application/json","{\"version\":1,\"state\":\"invalid\"}");return;
   }
-  const bool active=appFtx_.active()&&!appFtx_.js8()&&!appFtx_.psk()&&!appFtx_.olivia()&&appFtxSource_->active();
+  const bool active=appFtx_.active()&&!appFtx_.js8()&&!appFtx_.psk()&&!appFtx_.olivia()&&!appFtx_.aprs()&&appFtxSource_->active();
+  const bool aprs=appFtx_.active()&&appFtx_.aprs()&&appAprsSource_&&appAprsSource_->active();
   const bool olivia=appFtx_.active()&&appFtx_.olivia()&&appOliviaSource_&&appOliviaSource_->active();
   const bool psk=appFtx_.active()&&appFtx_.psk()&&appPskSource_&&appPskSource_->active();
   const bool js8=appFtx_.active()&&appFtx_.js8()&&appJs8Source_;
   static Js8RxService::Status js8Status{};
   if(js8)appJs8Source_->snapshot(js8Status);else js8Status.count=0;
   char prefix[720];
-  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"state\":\"%s\",\"reason\":\"%s\",\"engine\":\"%s\",\"mode\":\"%s\",\"remote_ft4\":true,\"remote_js8\":true,\"remote_psk\":true,\"remote_olivia\":true,\"phone_clock\":true,\"utc_valid\":%s,\"utc_ms\":%lld,\"router_connected\":%s,\"hz\":%lu,\"offline\":%s,\"completed_slots\":%lu,\"decoded_slots\":%lu,\"dropped_blocks\":%lu,\"volume_control\":true,\"volume_request_id\":%lu,\"volume_completed_id\":%lu,\"volume_result\":%d,\"messages\":[",
+  snprintf(prefix,sizeof(prefix),"{\"version\":1,\"state\":\"%s\",\"reason\":\"%s\",\"engine\":\"%s\",\"mode\":\"%s\",\"remote_ft4\":true,\"remote_js8\":true,\"remote_psk\":true,\"remote_olivia\":true,\"remote_aprs\":true,\"phone_clock\":true,\"utc_valid\":%s,\"utc_ms\":%lld,\"router_connected\":%s,\"hz\":%lu,\"offline\":%s,\"completed_slots\":%lu,\"decoded_slots\":%lu,\"dropped_blocks\":%lu,\"volume_control\":true,\"volume_request_id\":%lu,\"volume_completed_id\":%lu,\"volume_result\":%d,\"messages\":[",
     appFtx_.state(),appFtx_.reason(),appFtx_.fft()?"fft":"original",appFtx_.modeName(),
     webReceiver_&&webReceiver_->clock()&&webReceiver_->clock()->synchronized()?"true":"false",webReceiver_&&webReceiver_->clock()?(long long)webReceiver_->clock()->utcEpochMillis():0LL,connected()?"true":"false",(unsigned long)appFtx_.hz(),
     appFtx_.offline()?"true":"false",
     js8?(unsigned long)js8Status.windows:active?(unsigned long)appFtxSource_->completedSlots():0UL,js8?(unsigned long)js8Status.frames:active?(unsigned long)appFtxSource_->decodedSlots():0UL,
-    olivia?(unsigned long)appOliviaSource_->status().gaps:psk?(unsigned long)appPskSource_->gaps():js8?(unsigned long)js8Status.dropped:active?(unsigned long)appFtxSource_->droppedBlocks():0UL,
+    aprs?(unsigned long)appAprsSource_->gaps():olivia?(unsigned long)appOliviaSource_->status().gaps:psk?(unsigned long)appPskSource_->gaps():js8?(unsigned long)js8Status.dropped:active?(unsigned long)appFtxSource_->droppedBlocks():0UL,
     (unsigned long)appFtx_.volumeRequestId(),(unsigned long)appFtx_.volumeCompletedId(),appFtx_.volumeResult());
   server_.setContentLength(CONTENT_LENGTH_UNKNOWN);server_.send(200,"application/json","");server_.sendContent(prefix);
   bool first=true;
@@ -589,6 +592,12 @@ void WifiClient::handleAppFtx(bool write){
     char metrics[200];snprintf(metrics,sizeof(metrics),",\"stream\":{\"tone_hz\":%u,\"quality\":%.2f,\"locked\":%s,\"error_hz\":%d,\"overflows\":%lu,\"text\":\"",
       (unsigned)status.centerHz,isfinite(status.quality)?(double)status.quality:0.0,status.locked?"true":"false",(int)status.frequencyErrorHz,(unsigned long)status.overflows);
     server_.sendContent(metrics);server_.sendContent(GalaxyWeb::json(status.text));server_.sendContent("\"}");
+  }
+  if(aprs){
+    // Latest genuine CRC-validated frame and counters; no position inference.
+    char metrics[200];snprintf(metrics,sizeof(metrics),",\"stream\":{\"tone_hz\":%u,\"level\":%u,\"locked\":%s,\"packet_sequence\":%lu,\"crc_errors\":%lu,\"text\":\"",
+      (unsigned)appAprsSource_->tone(),(unsigned)appAprsSource_->level(),appAprsSource_->signal()?"true":"false",(unsigned long)appAprsSource_->frames(),(unsigned long)appAprsSource_->crcErrors());
+    server_.sendContent(metrics);server_.sendContent(GalaxyWeb::json(appAprsSource_->text()));server_.sendContent("\"}");
   }
   server_.sendContent("}");server_.sendContent("",0);
 }
