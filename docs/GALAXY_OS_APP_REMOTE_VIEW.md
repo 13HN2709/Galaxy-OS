@@ -99,3 +99,10 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 - [x] Export actual cached stage/countdown/receive progress/outcome/work/gaps/aborted and latest Type-1 result (call/grid/reported transmit dBm/quality/audio Hz/DT/sync/disagreements). No claimed RF SNR, no FFT and no spot uploads. App history deduplicates observed slots.
 - [ ] CI and real-device WSPR timing/UTC/abort/lease/volume/regression; under WLAN the original engine may reject slots with audio gaps or UTC changes, never relax these checks. App #20 external Maven 429 remains uncompiled until next package passes.
 - [ ] CW, RTTY, NAVTEX, Feld-Hell, SSTV, WEFAX remain open.
+
+## CW and RTTY remote (Dev)
+- [x] Actual nine CW and ten RTTY USB presets (45.45/50 baud from existing preset), owner-only WLAN exception, no modified ADC/sampling/DSP or watchdog logic beyond the previous #237 change. Retire independent FFT/network/capture resources before start; no spectrum export. Existing RTTY BFO auto and volume restoration unchanged.
+- [x] Main-loop published Morse WPM/ADC/signal or RTTY baud/mark/space/polarity/ADC/signal with real bounded text. These existing services do not measure gap counts: `gaps_available=false`, app displays — instead of fabricated zero. No fake UTC requirement/SNR.
+- [x] Extended host request-mode assertions; no manual build or hardware test started.
+- [ ] CI, real RX, lease loss/local encoder/stop, BFO/volume restore, WLAN/watchdog and FT8/4/JS8/PSK/Olivia/APRS/WSPR regression.
+- [ ] NAVTEX dedicated MF receiver, Feld-Hell, SSTV, WEFAX remain open.

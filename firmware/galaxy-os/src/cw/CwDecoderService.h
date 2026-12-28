@@ -9,7 +9,7 @@
 // and all FTX engine/worker code remain unchanged.
 class CwDecoderService {
 public:
-  bool enter(bool wifiOff);
+  bool enter(bool wifiOff,bool remoteWifi=false);
   void exit(); // cooperative; no task deletion from another core
   bool retire(); // true only when the worker is no longer accessing resources
   bool active()const{return active_.load();}

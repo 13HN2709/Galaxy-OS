@@ -31,14 +31,16 @@ class Controller {
 public:
   bool active()const{return stage_!=Stage::Idle;}
   bool spectrum()const{return stage_==Stage::Active&&decoderSpectrum_;}
-  bool begin(RadioCore& radio,uint32_t now,float baud=45.45f){
+  bool begin(RadioCore& radio,uint32_t now,float baud=45.45f,bool remoteWifi=false){
     if(active()||!radio.isReady())return false;
-    stage_=Stage::Starting;startAt_=now;volumeBefore_=radio.volume();volumeChanged_=false;
+    remoteWifi_=remoteWifi;stage_=Stage::Starting;startAt_=now;volumeBefore_=radio.volume();volumeChanged_=false;
     startBaud_=baud==50.0f?50.0f:45.45f;bfoAtEntry_=radio.bfoOffsetHz();bfoAuto_=true;lastAuto_=0;
     actions_=editing_=presets_=decoderSpectrum_=false;action_=preset_=0;
     previewValid_=previewPending_=previewActive_=false;applyKind_=ApplyKind::None;closing_=false;
     error_="";return true;
   }
+  Stage stage()const{return stage_;}
+  bool setRemoteVolume(RadioCore& radio,uint8_t value){if(!remoteWifi_||stage_!=Stage::Active||value>63||!radio.setVolume(value))return false;volumeChanged_=true;return true;}
   View view(const RadioCore& radio,const RttyService& service)const{
     View v;v.stage=stage_;v.actions=actions_;v.editing=editing_;v.presets=presets_;
     v.spectrum=decoderSpectrum_;v.signal=service.signal();v.busy=applyKind_!=ApplyKind::None||previewPending_;
@@ -55,9 +57,9 @@ public:
   bool tick(RadioCore& radio,RttyService& service,bool resourcesReady,bool wifiOff,uint32_t now){
     if(stage_==Stage::Starting){
       if(now-startAt_>=10000){fail("AUDIO / WLAN BUSY");return false;}
-      if(!resourcesReady||!wifiOff)return false;
+      if(!resourcesReady||(!wifiOff&&!remoteWifi_))return false;
       // Keep the receiver\'s current user-selected volume; no forced decoder boost.
-      if(!service.enter(wifiOff,startBaud_)){restoreVolume(radio);fail("AUDIO INPUT UNAVAILABLE");return false;}
+      if(!service.enter(wifiOff,startBaud_,remoteWifi_)){restoreVolume(radio);fail("AUDIO INPUT UNAVAILABLE");return false;}
       stage_=Stage::Active;return false;
     }
     if(stage_==Stage::Idle)return false;
@@ -149,6 +151,7 @@ public:
 private:
   enum class ApplyKind:uint8_t{None,Preview,Commit,Restore};
   Stage stage_=Stage::Idle;ApplyKind applyKind_=ApplyKind::None;
+  bool remoteWifi_=false;
   bool actions_=false,editing_=false,presets_=false,decoderSpectrum_=false,closing_=false,volumeChanged_=false;
   bool previewValid_=false,previewPending_=false,previewActive_=false;
   uint8_t action_=0,preset_=0,appliedPreset_=0,volumeBefore_=0;

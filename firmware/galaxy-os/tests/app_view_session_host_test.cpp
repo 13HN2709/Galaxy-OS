@@ -93,5 +93,10 @@ int main(){
     assert(!ftx.queue(14095600,false,9400,false,false,0,0,true,true));
     assert(ftx.queue(14095600,false,9400,false,false,0,0,false,true)&&ftx.wspr());ftx.started(false);ftx.requestStop();ftx.ended();
     assert(ftx.queue(7074000,false,9500)&&!ftx.wspr());ftx.ended();
-    std::puts("App presentation lease, remote FT8/FT4/JS8/PSK/Olivia/HF APRS/WSPR request and bounded FFT export verified");
+    assert(!ftx.queue(7030000,true,9600,false,false,0,0,false,false,1));
+    assert(!ftx.queue(7030000,false,9600,false,false,0,0,false,true,1));
+    assert(!ftx.queue(7030000,false,9600,false,false,0,0,false,false,3));
+    for(uint8_t mode:{1,2}){assert(ftx.queue(7030000,false,9600,false,false,0,0,false,false,mode)&&ftx.legacyText()==mode);ftx.started(false);ftx.requestStop();ftx.ended();}
+    assert(ftx.queue(7074000,false,9700)&&!ftx.legacyText());ftx.ended();
+    std::puts("App presentation lease, remote FT8/FT4/JS8/PSK/Olivia/HF APRS/WSPR/CW/RTTY request and bounded FFT export verified");
 }

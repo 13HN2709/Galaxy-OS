@@ -6,11 +6,11 @@
 #include <new>
 #include <string.h>
 
-bool CwDecoderService::enter(bool wifiOff){
+bool CwDecoderService::enter(bool wifiOff,bool remoteWifi){
 #if defined(LILYGO_SI473X)
-  (void)wifiOff;return false; // GPIO11 is SPI MOSI on this profile.
+  (void)wifiOff;(void)remoteWifi;return false; // GPIO11 is SPI MOSI on this profile.
 #else
-  if(!wifiOff||running()||active()||!retire())return false;
+  if((!wifiOff&&!remoteWifi)||running()||active()||!retire())return false;
   lock_=xSemaphoreCreateMutex();if(!lock_)return false;
   void* memory=MemoryManager::allocate(sizeof(Buffers),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT,"CW decoder");
   if(!memory){release();return false;}
