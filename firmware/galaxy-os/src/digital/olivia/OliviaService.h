@@ -20,7 +20,7 @@ struct OliviaStatus {
 // only while the owning session is active. No GPIO access at boot.
 class OliviaService {
 public:
-  bool enter(bool wifiOff,olivia::Mode mode=olivia::Mode::Olivia,uint16_t center=1500,bool paused=false);
+  bool enter(bool wifiOff,olivia::Mode mode=olivia::Mode::Olivia,uint16_t center=1500,bool paused=false,bool remoteWifi=false);
   void exit(){active_.store(false);}
   bool retire();
   bool running()const{return captureRunning_.load()||dspRunning_.load();}

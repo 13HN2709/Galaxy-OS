@@ -79,3 +79,10 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 - [x] PSK-Modi über den bestehenden exklusiven App-Owner, nur Original und bestätigte USB-Presets, bestehendes Controller-/Service-Paar und dessen Resource-Retirement. Neue explizite Remote-WLAN-Zulassung nur in diesem Pfad; lokaler Standard bleibt WLAN-aus. Keine Audio-/DSP-/Sampling-/Slot-Änderung. Vorhandener PSK-Ton 1000 Hz, lokaler Decoder unverändert.
 - [x] Anzeige des vorhandenen begrenzten Textausschnitts und tatsächlicher Pegel-/Lock-/Audiofrequenz-/Gap-Metadaten. Keine FT8-SNR- oder Telegramm-Simulation, keine FFT-Abfrage. Lautstärke mit bestehendem Restore; Stop/Lease-Verlust/Encoder wartet auf Worker-Retirement.
 - [ ] Automatischer Dev-Build und echter PSK-Empfangstest mit passendem USB-Preset, Audio-Lücken, WLAN, Lautstärke/Stop, Rückkehr und Regression FT8/FT4/JS8. Tonwahl aus App als spätere gezielte Erweiterung; derzeit ursprünglicher 1000-Hz-Ton.
+
+## Olivia / Contestia 8/250 remote RX
+- [x] Existing mode-specific USB presets verified against confirmed actual Hz and mode; separate owner-only capability `remote_olivia`, no changes to local WLAN-off rule, no ADC/DSP/capture/slot changes.
+- [x] Existing OliviaSession and service enter only after independent FFT/network workers retire. Local encoder / stop / lease loss retire both workers before releasing App owner; session-local volume restored. Existing 1500 Hz center unchanged.
+- [x] Published cached text tail (384 chars), true quality/lock/error/gaps/overflows, no invented ADC or RF SNR, no spectrum export. Host request-state assertions extended.
+- [ ] CI and physical tests: original/remote modes, actual RX, volume, stop, lease loss, PSK/JS8/FT8/FT4 regression and WDT. No hardware/build manually started.
+- [ ] Optional remote tone control; pending HF APRS, WSPR, CW, RTTY, NAVTEX, Feld-Hell, SSTV, WEFAX.

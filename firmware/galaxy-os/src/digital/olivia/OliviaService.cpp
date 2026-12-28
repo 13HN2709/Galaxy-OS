@@ -6,11 +6,11 @@
 #include <cstring>
 #include <cmath>
 
-bool OliviaService::enter(bool wifiOff,olivia::Mode mode,uint16_t center,bool paused){
+bool OliviaService::enter(bool wifiOff,olivia::Mode mode,uint16_t center,bool paused,bool remoteWifi){
 #if defined(LILYGO_SI473X)
-  (void)wifiOff;(void)mode;(void)center;(void)paused;return false;
+  (void)wifiOff;(void)mode;(void)center;(void)paused;(void)remoteWifi;return false;
 #else
-  if(!wifiOff||running()||active()||!retire()||!olivia::validMode(mode)||center<400||center>1700)return false;
+  if((!wifiOff&&!remoteWifi)||running()||active()||!retire()||!olivia::validMode(mode)||center<400||center>1700)return false;
   constexpr size_t reserve=256*1024;
   constexpr uint32_t psramCaps=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
   constexpr uint32_t internalCaps=MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT;
