@@ -44,3 +44,5 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 - [x] App-Sitzungsinhaber darf ausschließlich bei aktivem Remote-FT8 einen einzelnen 0–63-Lautstärkewert per POST /app/ft8 action=volume anfordern. Request-ID / Completed-ID / Ergebnis im bestehenden Status. Hauptloop nutzt dieselbe vorhandene radio.setVolume-Operation wie das lokale FT8-Menü; keine Änderungen an Audio-Capture, DSP, Slot-Lebenszyklus oder Funkabstimmung. Stopp, Lease-Verlust und Decoderende verwerfen ausstehende Requests. Alle anderen Web-Radiobefehle bleiben während FT8 gesperrt.
 - [x] Host-Test für Wertebereich, Single-Queue, Acknowledge, Stopp/Cancel ergänzt.
 - [ ] Automatischen Dev-Build prüfen; Geräteprüfung bei aktiver FT8-Dekodierung und Pegeln z. B. 19 durchführen. Nutzer beobachtet besseren Empfang bei 19, Ursache nicht gesichert. Main unverändert.
+
+- [x] #234 CI grün (alle vier Sprach-BINs und DBFM-Slotlimit verifiziert; DE 2.751.264 Bytes). Andre meldete am 28.12.2026 um 01:33 MEZ, dass #234 mit App #12 funktioniert. Das ist der Nutzer-Praxistest; separate Detailmessungen und Langzeittest bleiben offen.
