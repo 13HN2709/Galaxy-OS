@@ -38,6 +38,7 @@ void RttyService::taskEntry(void* c){static_cast<RttyService*>(c)->task();}
 void RttyService::task(){
   int16_t samples[kBlock];size_t count=0;uint64_t index=0;
   int64_t base=esp_timer_get_time(),next=base;
+  int64_t lastIdlePause=base;
   while(active()){
     while(active()&&esp_timer_get_time()<next)taskYIELD();
     if(!active())break;
@@ -46,7 +47,10 @@ void RttyService::task(){
     samples[count++]=static_cast<int16_t>(value);
     if(count==kBlock){consume(samples,count);count=0;}
     // Retain ATS's periodic idle-task opportunity for watchdog safety.
-    if(index%(kSampleRate/2)==0){vTaskDelay(1);base=next=esp_timer_get_time();index=0;}
+    // A late sample may reset index repeatedly; keep the existing idle pause even then.
+    if(index%(kSampleRate/2)==0||esp_timer_get_time()-lastIdlePause>=500000){
+      vTaskDelay(1);base=next=esp_timer_get_time();index=0;lastIdlePause=base;
+    }
     if(esp_timer_get_time()-next>10000){base=next=esp_timer_get_time();index=0;}
   }
   BootDiagnostics::printf("[RTTY][TASK] stopped; stack_high_water=%u",static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));

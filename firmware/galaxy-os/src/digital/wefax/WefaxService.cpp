@@ -47,6 +47,7 @@ void WefaxService::taskEntry(void* self){static_cast<WefaxService*>(self)->task(
 void WefaxService::task(){
   int16_t samples[kBlock];size_t count=0;uint64_t index=0;
   int64_t base=esp_timer_get_time(),next=base;
+  int64_t lastIdlePause=base;
   while(active()){
     while(active()&&esp_timer_get_time()<next)taskYIELD();
     if(!active())break;
@@ -54,7 +55,10 @@ void WefaxService::task(){
     int value=analogRead(11);if(value<0)value=2048;
     samples[count++]=static_cast<int16_t>(value);
     if(count==kBlock){process(samples,count);count=0;}
-    if(index%(kSampleRate/2)==0){vTaskDelay(1);base=next=esp_timer_get_time();index=0;}
+    // A late sample may reset index repeatedly; keep the existing idle pause even then.
+    if(index%(kSampleRate/2)==0||esp_timer_get_time()-lastIdlePause>=500000){
+      vTaskDelay(1);base=next=esp_timer_get_time();index=0;lastIdlePause=base;
+    }
     if(esp_timer_get_time()-next>10000){base=next=esp_timer_get_time();index=0;}
   }
   BootDiagnostics::printf("[WEFAX][TASK] stopped; stack_high_water=%u",static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));

@@ -64,3 +64,12 @@ Viele Decoder schalten WLAN ganz bewusst ab (ADC-/Netzwerk-/Ressourcen-Gates); n
 - [x] Stop/Lease-Verlust/lokaler Encoder fordert bestehende asynchrone JS8-Schließung an; Empfänger bleibt gesperrt bis Worker und Radio-Restore fertig sind. Lokaler Lautstärkewert wird wie bisher restauriert.
 - [ ] Automatischer CI-Build und echter JS8-Empfang mit Hotspot, WLAN und Uhrzeit/offline, Dekoderwechsel, Abbruch während Vorbereitung, Lease-Verlust sowie WDT und Audio-Lücken prüfen. Keine pauschale WLAN-Freigabe der restlichen 6-kHz-Decoder oder Änderung von Capture/Sampling/DSP/Slot-Lifecycle.
 - [ ] Nächste Pakete: Text-/Telemetrie-Decoder CW, RTTY, NAVTEX, PSK, Olivia/Contestia, HF-APRS, WSPR; danach Feld-Hell, SSTV, WEFAX. Einzelne WLAN-Schutzbedingungen und Speicherbedarf vor jeder Freigabe prüfen.
+
+
+## Watchdog-Pause CW / RTTY / NAVTEX / WEFAX (28.12.2026)
+
+- [x] Andre hat ausdrücklich ausschließlich die Absicherung der bestehenden Watchdog-Pause freigegeben.
+- [x] In allen vier 6-kHz-Tasks bleibt die bisherige Ein-Tick-Pause nach einer halben Sekunde Samples bestehen. Zusätzlich erzwingt eine unabhängige monotone Zeitgrenze (500.000 µs seit der letzten Pause) dieselbe Pause, wenn Verspätungen den Sample-Index wiederholt zurücksetzen. Nur bei der tatsächlichen Pause wird die unabhängige Zeitmarke aktualisiert. Der vorhandene Verspätungs-Reset bleibt unverändert.
+- [x] Kein Eingriff in Sample-Rate, ADC, DSP, Blockgröße, Decoder, Slot-Lifecycle, Priorität, CPU-Zuordnung, gemeinsame AudioCaptureService-Routine oder Watchdog-Konfiguration. Keine WLAN-Freigabe in diesem isolierten Paket. Normaler Sample-Count-Auslöser bleibt erhalten.
+- [ ] Automatischen Dev-Build prüfen; Geräteprüfung unter realer WLAN-Last und Empfang, ohne zusätzliche FFT-Übertragung, insbesondere IDLE0-Watchdog und Text-/Bildqualität. Keine Garantie gegen andere Watchdog-Ursachen.
+- [ ] Danach separate Remote-Anbindung der Decoder mit bestehenden Empfangsroutinen. Main unverändert.
