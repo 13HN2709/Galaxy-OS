@@ -48,6 +48,11 @@ static void check(const std::string& input) {
 int main() {
   assert(wrap(nullptr,measure).count==0);
   check(""); check("CQ CQ DE TEST"); check("A\n\nB\r\nC\n");
+  static_assert(kRows==3 && kTop==61 && kRowStep==28);
+  static_assert(kTop-46==154-(kTop+int(kRows-1)*kRowStep+22));
+  auto scroll=wrap("A\nB\nC\nD",measure);
+  assert(scroll.count==3);
+  assert(std::string(scroll.text[0])=="B" && std::string(scroll.text[1])=="C" && std::string(scroll.text[2])=="D");
   check(std::string(34,'W')); // old fixed-count layout exceeds the LCD
   assert(measure(std::string(34,'W').c_str())>kWidth);
   auto wide=wrap(std::string(34,'W').c_str(),measure);
@@ -70,5 +75,5 @@ int main() {
   char bounded[513]; std::memset(bounded,'W',sizeof(bounded));
   auto r=wrap(bounded,measure);
   assert(r.count==kRows); // no NUL needed beyond the documented bound.
-  std::printf("RTTY pixel wrap: 1000 mixed streams + fixed-width overflow regression, 4 rows, 292 px\n");
+  std::printf("RTTY pixel wrap: 1000 mixed streams + fixed-width overflow regression, 3 centered rows, 292 px\n");
 }

@@ -5,14 +5,14 @@
 
 namespace RttyTextLayout {
 // The RTTY service supplies at most 512 ASCII ITA2 bytes, including LF.
-// Keep four complete visual lines, wrapping with the actual drawing font.
+// Keep the three most recent visual lines, wrapping with the actual drawing font.
 constexpr std::size_t kMaxInput = 512;
 constexpr std::size_t kColumns = 64;
-constexpr std::size_t kRows = 4;
+constexpr std::size_t kRows = 3;
 constexpr int kLeft = 14;
 constexpr int kWidth = 292;
-constexpr int kTop = 54;
-constexpr int kRowStep = 24;
+constexpr int kTop = 61;
+constexpr int kRowStep = 28;
 struct Lines {
   char text[kRows][kColumns + 1]{};
   std::size_t count = 0;
