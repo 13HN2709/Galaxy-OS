@@ -1,6 +1,7 @@
 #include "../src/digital/mfsk/MfskBitstream.h"
 #include "../src/digital/mfsk/MfskQualityGate.h"
 #include "../src/digital/mfsk/MfskTextSession.h"
+#include "../src/digital/mfsk/MfskPcmQueue.h"
 #include "../src/digital/mfsk/MfskToneBank.h"
 #include "../src/digital/mfsk/MfskVaricode.h"
 #include "../src/digital/mfsk/MfskSymbolTiming.h"
@@ -678,9 +679,110 @@ static void checkPictureSession(Mode mode,uint32_t rate) {
   assert(!session.resumePicture());
 }
 
+static void checkPcmQueue() {
+  PcmQueue q; PcmBlock block;
+  int16_t input[PcmBlock::kSamples]{};
+  assert(!q.tryPop(block));
+  // Full capacity, no overwrite or borrow alias; overflow and malformed
+  // inputs mark the very next accepted block, not earlier queued blocks.
+  for(unsigned i=0;i<PcmQueue::kCapacity;++i) {
+    std::fill_n(input,PcmBlock::kSamples,int16_t(i));
+    assert(q.tryPush(input,PcmBlock::kSamples,int64_t(i)*6000));
+  }
+  std::fill_n(input,PcmBlock::kSamples,int16_t(-1));
+  assert(!q.tryPush(input,PcmBlock::kSamples,96000));
+  assert(!q.tryPush(nullptr,PcmBlock::kSamples,96000));
+  assert(q.tryPop(block)&&!block.gapBefore&&block.samples[23]==0);
+  assert(q.tryPush(input,PcmBlock::kSamples,102000));
+  for(unsigned i=1;i<PcmQueue::kCapacity;++i) {
+    assert(q.tryPop(block)&&!block.gapBefore&&block.startUs==int64_t(i)*6000);
+    for(auto x:block.samples)assert(x==int16_t(i));
+  }
+  assert(q.tryPop(block)&&block.gapBefore&&block.samples[23]==-1);
+  assert(!q.tryPop(block));
+  assert(!q.tryPush(input,23,108000));
+  assert(q.tryPush(input,24,114000));assert(q.tryPop(block)&&block.gapBefore);
+  assert(q.tryPush(input,24,120000,true));assert(q.tryPop(block)&&block.gapBefore);
+  assert(q.tryPush(input,24,126000));assert(q.tryPop(block)&&!block.gapBefore);
+  assert(q.tryPush(input,24,132000));q.resetQuiescent();assert(!q.tryPop(block));
+  PcmContinuity clock(1000);
+  block.gapBefore=false;block.startUs=0;assert(!clock.observe(block));
+  block.startUs=7000;assert(!clock.observe(block));
+  block.startUs=12000;assert(!clock.observe(block));
+  block.startUs=19001;assert(clock.observe(block));
+  block.startUs=19001;assert(clock.observe(block));
+  block.startUs=-800000;assert(clock.observe(block));
+  block.startUs=std::numeric_limits<int64_t>::min();assert(clock.observe(block));
+  block.startUs=std::numeric_limits<int64_t>::max();assert(clock.observe(block));
+  clock.reset();assert(!clock.observe(block));
+  // Independent FIFO model under many alternating fills and drains.
+  std::vector<PcmBlock> expected;bool pending=false;
+  uint32_t prng=0x9aca311u;unsigned accepted=0,dropped=0;
+  for(unsigned i=0;i<100000;++i) {
+    prng^=prng<<13;prng^=prng>>17;prng^=prng<<5;
+    if((prng&7u)<5u) {
+      for(unsigned j=0;j<24;++j)input[j]=int16_t((i+j)%32000);
+      const bool valid=(prng%113u)!=0,sourceGap=(prng%127u)==0;
+      const bool ok=valid&&expected.size()<PcmQueue::kCapacity;
+      assert(q.tryPush(input,valid?24:23,int64_t(i)*6000,sourceGap)==ok);
+      if(ok) {
+        PcmBlock e;std::memcpy(e.samples,input,sizeof(input));
+        e.startUs=int64_t(i)*6000;e.gapBefore=pending||sourceGap;
+        expected.push_back(e);pending=false;++accepted;
+      } else {pending=true;++dropped;}
+    } else {
+      assert(q.tryPop(block)==!expected.empty());
+      if(!expected.empty()) {
+        const auto e=expected.front();expected.erase(expected.begin());
+        assert(block.startUs==e.startUs&&block.gapBefore==e.gapBefore);
+        assert(std::memcmp(block.samples,e.samples,sizeof(input))==0);
+      }
+    }
+  }
+  assert(accepted>10000&&dropped>10000);
+  std::printf("MFSK bounded PCM queue: 100000 model operations, %u accepted / %u dropped; queue=%zu B\n",accepted,dropped,sizeof(PcmQueue));
+}
+
+static void checkQueuedSession(Mode mode) {
+  PcmQueue queue;PcmContinuity continuity(1000);TextSession direct,queued;
+  assert(direct.configure(mode,1500,4000)&&queued.configure(mode,1500,4000));
+  double phase=.45;int64_t time=0;int16_t block[PcmBlock::kSamples]{};
+  unsigned n=0,blocks=0;
+  // Actual PCM -> queue -> worker-owned session, no padding, arbitrary
+  // symbol/block alignment and variable bounded queue depth.
+  for(const char* trace=mfsk_reference::kToneTrace16And32;*trace;++trace) {
+    unsigned tone=*trace<='9'?*trace-'0':*trace-'a'+10;
+    double f=toneFrequency(mode,1500,tone);
+    for(unsigned j=0;j<samplesPerSymbol(mode,4000);++j) {
+      phase+=6.283185307179586*f/4000;if(phase>=6.283185307179586)phase-=6.283185307179586;
+      block[n++]=int16_t(std::lround(11000*std::cos(phase)));
+      if(n==24) {
+        assert(queue.tryPush(block,n,time));time+=6000;
+        for(auto x:block)direct.push(x);
+        n=0;
+        if(++blocks%11==0)while(processOnePcmBlock(queue,continuity,queued)){}
+      }
+    }
+  }
+  while(processOnePcmBlock(queue,continuity,queued)){}
+  assert(std::string(queued.output().text())==direct.output().text());
+  assert(std::string(queued.output().text()).find(mfsk_reference::kExpectedTail)!=std::string::npos);
+  const auto losses=queued.losses();
+  // Explicit transport loss must restart acquisition without joining text.
+  std::fill_n(block,24,int16_t(0));
+  for(unsigned i=0;i<16;++i){assert(queue.tryPush(block,24,time));time+=6000;}
+  assert(!queue.tryPush(block,24,time));time+=6000;
+  while(processOnePcmBlock(queue,continuity,queued)){}
+  assert(queue.tryPush(block,24,time));
+  assert(processOnePcmBlock(queue,continuity,queued));
+  assert(queued.losses()>losses&&queued.state()==TextState::CenterSearch);
+  assert(!processOnePcmBlock(queue,continuity,queued));
+}
+
 int main() {
   assert(quantizeSoft(1.0f)==127&&quantizeSoft(-1.0f)==-127);
   assert(quantizeSoft(0.0f)==0&&quantizeSoft(std::numeric_limits<float>::quiet_NaN())==0);
+  checkPcmQueue(); checkQueuedSession(Mode::Mfsk16); checkQueuedSession(Mode::Mfsk32);
   checkDelay(); checkFec(); checkVaricode(); checkQualityWindows(); {const auto saved=rng;checkTextOutput();rng=saved;}
   for(bool fades:{false,true}) {
     checkPipeline(Mode::Mfsk16,4000,fades);
