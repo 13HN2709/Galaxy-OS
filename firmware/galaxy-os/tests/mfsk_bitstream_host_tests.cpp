@@ -3,6 +3,7 @@
 #include "../src/digital/mfsk/MfskTextSession.h"
 #include "../src/digital/mfsk/MfskPcmQueue.h"
 #include "../src/digital/mfsk/MfskRxRuntime.h"
+#include "../src/digital/mfsk/MfskCaptureGrid.h"
 #include "../src/digital/mfsk/MfskToneBank.h"
 #include "../src/digital/mfsk/MfskVaricode.h"
 #include "../src/digital/mfsk/MfskSymbolTiming.h"
@@ -1004,6 +1005,115 @@ static void checkRuntimeObservedStreams() {
               count,sizeof(RxRuntime),sizeof(PcmQueue),sizeof(PcmBlock),sizeof(RxSnapshot));
 }
 
+static void checkCaptureGridBoundaries() {
+  CaptureGrid g;
+  assert(!g.start(-1)&&!g.start(INT64_MAX)&&!g.start(0,{126,1})&&
+         !g.start(0,{30,96})&&!g.start(0,{0,0}));
+  assert(g.start(1000,{25,75},UINT64_MAX-2)&&!g.start(1000));
+  struct Seen {int16_t pcm;uint64_t sequence;int64_t stamp;bool gap;unsigned missing;};
+  std::vector<Seen> seen;
+  unsigned attempts=0;int64_t now=0;
+  auto adc=[&](){++attempts;return AdcObservation{AdcReadStatus::Observed,123,now+3,now+22};};
+  auto sink=[&](int16_t x,uint64_t seq,int64_t t,bool gap,unsigned m){
+    seen.push_back({x,seq,t,gap,m});return InputResult::Buffered;};
+  auto poll=[&](int64_t time){now=time;return g.poll(now,adc,sink);};
+  assert(poll(999)==CaptureStep::Waiting&&attempts==0);
+  assert(poll(1000)==CaptureStep::Observed&&seen.size()==1&&seen.back().stamp==1022);
+  assert(poll(1300)==CaptureStep::Skipped&&attempts==1&&g.nextDeadlineUs()==1500);
+  assert(poll(1501)==CaptureStep::Observed&&seen.back().sequence==UINT64_MAX&&
+         seen.back().missing==1&&!seen.back().gap&&seen.back().stamp==1523);
+  assert(poll(1750)==CaptureStep::Observed&&seen.back().sequence==0&&!seen.back().missing);
+  // A real timeout within the scheduled interval; never submit sentinel PCM.
+  auto timeout=[&](){++attempts;return AdcObservation{AdcReadStatus::Timeout,32767,2003,2020};};
+  assert(g.poll(2000,timeout,sink)==CaptureStep::Missing&&seen.size()==3);
+  assert(poll(2500)==CaptureStep::Observed&&seen.back().missing==2&&!seen.back().gap);
+  // Nine expired scheduled slots: hard reset, not a purported short loss.
+  assert(poll(5000)==CaptureStep::Observed&&seen.back().gap&&!seen.back().missing);
+  // Too-late conversion start, or excessive conversion duration, even if OK:
+  // discard the actual payload and require a hard boundary at next good sample.
+  auto late=[&](){++attempts;return AdcObservation{AdcReadStatus::Observed,-222,5276,5292};};
+  auto longRead=[&](){++attempts;return AdcObservation{AdcReadStatus::Observed,-333,5501,5577};};
+  const auto count=seen.size();
+  assert(g.poll(5250,late,sink)==CaptureStep::Rejected);
+  assert(g.poll(5500,longRead,sink)==CaptureStep::Rejected&&seen.size()==count);
+  assert(poll(5750)==CaptureStep::Observed&&seen.back().gap&&!seen.back().missing);
+  auto c=g.countersQuiescent();
+  assert(c.missed==14&&c.timeouts==1&&c.ambiguous==2&&c.maxReadUs==76&&c.maxStartLateUs==26);
+  assert(poll(5700)==CaptureStep::Fault&&!g.active()); // backwards clock, no read
+  assert(poll(6000)==CaptureStep::Inactive);
+  assert(g.start(6000));auto invalid=[&](){return AdcObservation{AdcReadStatus::Observed,0,5999,6010};};
+  assert(g.poll(6000,invalid,sink)==CaptureStep::Fault);
+  assert(g.start(7000));auto hard=[&](){return AdcObservation{AdcReadStatus::Fault,0,7000,7010};};
+  assert(g.poll(7000,hard,sink)==CaptureStep::Fault);
+  assert(g.start(8000));
+  auto stale=[&](int16_t,uint64_t,int64_t,bool,unsigned){return InputResult::Inactive;};
+  now=8000;assert(g.poll(now,adc,stale)==CaptureStep::Inactive&&!g.active());
+  assert(g.start(9000));
+  auto invalidSink=[&](int16_t,uint64_t,int64_t,bool,unsigned){return InputResult::Invalid;};
+  now=9000;assert(g.poll(now,adc,invalidSink)==CaptureStep::Rejected);
+  assert(poll(9250)==CaptureStep::Observed&&seen.back().gap);
+  g.stop();assert(g.start(10000));
+  auto drop=[&](int16_t,uint64_t,int64_t,bool,unsigned){return InputResult::Dropped;};
+  now=10000;assert(g.poll(now,adc,drop)==CaptureStep::Rejected&&g.countersQuiescent().dropped==1);
+  assert(poll(10250)==CaptureStep::Observed&&!seen.back().gap); // queue owns overflow marker
+  g.stop();
+  // Extreme forward jump is O(1), saturates metrics, no catch-up read loop.
+  assert(g.start(0));const auto before=attempts;
+  assert(poll(int64_t(UINT32_MAX)*250+250)==CaptureStep::Observed&&attempts==before+1);
+  assert(g.countersQuiescent().missed==UINT32_MAX&&seen.back().gap);
+  g.stop();assert(g.start(INT64_MAX-250));
+  now=INT64_MAX;assert(g.poll(now,adc,sink)==CaptureStep::Fault&&!g.active());
+}
+
+static void checkScheduledReference(Mode mode,unsigned hole,unsigned offset,bool timeouts) {
+  CaptureGrid g;RxRuntime rx;RxSnapshot snap;
+  const auto epoch=rx.start(mode,1500,20,1000,true);
+  const int64_t first=10000;
+  assert(epoch&&g.start(first,{25,75},UINT64_MAX-40));
+  std::size_t sampleIndex=0,submitted=0;double phase=.45;unsigned missing=0;
+  uint32_t noise=0x5ca1ab1e;
+  const unsigned n=samplesPerSymbol(mode,4000);
+  const char* trace=mfsk_reference::kToneTrace16And32;
+  unsigned expectedMissed=0;
+  for(unsigned sym=0;trace[sym];++sym){
+    const unsigned tone=trace[sym]<='9'?trace[sym]-'0':trace[sym]-'a'+10;
+    const double f=toneFrequency(mode,1500,tone);
+    for(unsigned j=0;j<n;++j,++sampleIndex){
+      phase+=6.283185307179586*f/4000;if(phase>=6.283185307179586)phase-=6.283185307179586;
+      noise^=noise<<13;noise^=noise>>17;noise^=noise<<5;
+      const int16_t pcm=int16_t(std::lround(1500*std::cos(phase)+int(noise%81)-40));
+      const bool absent=(sampleIndex+offset)%2000<hole;
+      if(absent){++missing;++expectedMissed;if(!timeouts)continue;}
+      const int64_t now=first+static_cast<int64_t>(sampleIndex)*250;
+      auto reader=[&](){return AdcObservation{absent?AdcReadStatus::Timeout:AdcReadStatus::Observed,
+                           absent?int16_t(32767):pcm,now+3,now+20+int(noise%9)};};
+      auto sink=[&](int16_t x,uint64_t seq,int64_t stamp,bool gap,unsigned m){
+        assert(!absent&&!gap&&m==missing&&x==pcm&&seq==UINT64_MAX-40+sampleIndex&&stamp>=now+20&&stamp<=now+28);
+        missing=0;++submitted;return rx.submit(epoch,x,seq,stamp,gap,m);};
+      const auto step=g.poll(now,reader,sink);
+      assert(step==(absent?CaptureStep::Missing:CaptureStep::Observed));
+      if(!absent&&submitted%240==0)while(rx.processOne(epoch)){}
+    }
+  }
+  while(rx.processOne(epoch)){}
+  assert(rx.snapshot(epoch,snap)&&snap.acquisitions==1&&!snap.losses&&snap.observedSymbols>0);
+  assert(std::string(snap.text).find(mfsk_reference::kExpectedTail)!=std::string::npos);
+  const auto c=g.countersQuiescent();
+  assert(c.observed==submitted&&c.missed==expectedMissed&&!c.ambiguous&&!c.dropped);
+  assert(c.timeouts==(timeouts?expectedMissed:0));
+  g.stop();assert(rx.requestStop(epoch)&&rx.finishStop(epoch));
+}
+
+static void checkScheduledCapture() {
+  checkCaptureGridBoundaries();
+  unsigned tests=0;
+  for(auto mode:{Mode::Mfsk16,Mode::Mfsk32})
+    for(unsigned hole:{1u,4u,8u})for(bool timeouts:{false,true}){
+      checkScheduledReference(mode,hole,37,timeouts);++tests;
+    }
+  std::printf("MFSK scheduled capture: %u exact queued ADC-scale reference texts, explicit skipped slots/ADC timeout, timing bounds and failure paths; grid=%zu B\n",tests,sizeof(CaptureGrid));
+}
+
 // A known missing grid position is not zero-valued ADC evidence. Use the
 // independent measured Fldigi tone traces and retain the original time grid.
 static void checkBoundedSampleGaps() {
@@ -1260,6 +1370,7 @@ int main() {
   checkBoundedSampleGaps();checkObservedFits();checkObservedStreams();
   checkRxGateAndAssembly(); checkRxRuntime(Mode::Mfsk16); checkRxRuntime(Mode::Mfsk32);
   checkRuntimeObservedStreams();
+  checkScheduledCapture();
   std::printf("MFSK RX runtime: epoch/stop/restart, explicit sample-gap assembler, 2 exact queued reference texts\n");
   checkPcmQueue(); checkQueuedSession(Mode::Mfsk16); checkQueuedSession(Mode::Mfsk32);
   checkDelay(); checkFec(); checkVaricode(); checkQualityWindows(); {const auto saved=rng;checkTextOutput();rng=saved;}
