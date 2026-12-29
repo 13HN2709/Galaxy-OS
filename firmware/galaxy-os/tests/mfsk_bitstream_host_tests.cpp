@@ -1,6 +1,8 @@
 #include "../src/digital/mfsk/MfskBitstream.h"
 #include "../src/digital/mfsk/MfskToneBank.h"
 #include "../src/digital/mfsk/MfskVaricode.h"
+#include "../src/digital/mfsk/MfskSymbolTiming.h"
+#include <algorithm>
 #include <cassert>
 #include <string>
 #include <cstdio>
@@ -253,6 +255,64 @@ static void checkTextPipeline(Mode mode,uint32_t rate,bool fades) {
   std::printf("MFSK %.3f baud fixture: %zu exact octets (%s)\n",double(toneSpacing(mode)),actual.size(),fades?"4 erased symbols":"clean");
 }
 
+
+static void checkAcquiredText(Mode mode,uint32_t rate,double shift) {
+  // Start receiving mid-way through an independently encoded, continuous
+  // signal. Random prefix allows acquisition and decoder convergence.
+  // The actual message follows a long zero separator. Only the exact
+  // known suffix is checked: upstream lock/integrity remains a separate gate.
+  std::vector<bool> bits(320);
+  for(unsigned i=0;i<bits.size();++i) bits[i]=(random32()&1u)!=0;
+  bits.resize(bits.size()+64,false);
+  const std::string message="CQ TEST: Galaxy OS MFSK. HELLO ROCKY! 73\r\n";
+  const std::vector<uint8_t> expected(message.begin(),message.end());
+  for(auto c:expected) appendWord(bits,c);
+  bits.push_back(true);
+  bits.resize(bits.size()+160+(bits.size()&1u),false);
+  EncoderFixture enc;
+  TxInterleaveFixture tx;
+  SymbolTiming timing;
+  Bitstream fec;
+  VaricodeRx parser;
+  assert(timing.configure(mode,1500.0f,rate));
+  const auto samples=samplesPerSymbol(mode,rate);
+  const unsigned skip=unsigned(5*samples+samples/3+1);
+  static constexpr unsigned toneLabel[16]={0,1,3,2,6,7,5,4,12,13,15,14,10,11,9,8};
+  std::vector<uint8_t> actual;
+  double phase=0.1;
+  unsigned index=0,locks=0,losses=0;
+  for(unsigned i=0;i<bits.size();i+=2) {
+    auto a=enc.pair(bits[i]),b=enc.pair(bits[i+1]);
+    unsigned w=tx.word(a[0]*8+a[1]*4+b[0]*2+b[1]);
+    double freq=1500.0+(double(toneLabel[w])-7.5+shift)*double(toneSpacing(mode));
+    for(unsigned j=0;j<samples;++j,++index) {
+      phase+=6.283185307179586*freq/double(rate);
+      if(phase>6.283185307179586) phase-=6.283185307179586;
+      const auto x=int16_t(std::lround(6200.0*std::sin(phase)+int(random32()%801)-400+321.0));
+      if(index<skip) continue;
+      SymbolMetrics m;
+      const auto event=timing.push(x,m);
+      if(event==TimingEvent::Acquired) { ++locks; fec.reset(); parser.reset(); }
+      else if(event==TimingEvent::Lost) { ++losses; fec.reset(); parser.reset(); }
+      else if(event==TimingEvent::Symbol||event==TimingEvent::Erasure) {
+        SoftBit q[4]{};
+        if(event==TimingEvent::Symbol)
+          for(unsigned k=0;k<4;++k) q[k]=quantizeSoft(m.soft[k]);
+        bool outBits[2]{};
+        const auto n=fec.push(q,outBits);
+        for(unsigned k=0;k<n;++k) {
+          auto ch=parser.push(outBits[k]);
+          if(isOctet(ch)) actual.push_back(ch.byte);
+        }
+      }
+    }
+  }
+  assert(locks==1 && losses==0);
+  assert(actual.size()>=expected.size());
+  assert(std::equal(expected.begin(),expected.end(),actual.end()-expected.size()));
+  std::printf("MFSK acquired %.3f baud: %zu exact suffix octets, fractional midstream start, offset %.2f tones\n",double(toneSpacing(mode)),expected.size(),shift);
+}
+
 int main() {
   assert(quantizeSoft(1.0f)==127&&quantizeSoft(-1.0f)==-127);
   assert(quantizeSoft(0.0f)==0&&quantizeSoft(std::numeric_limits<float>::quiet_NaN())==0);
@@ -264,6 +324,11 @@ int main() {
     checkTextPipeline(Mode::Mfsk16,4000,fades);
     checkTextPipeline(Mode::Mfsk32,4000,fades);
     checkTextPipeline(Mode::Mfsk64,6000,fades);
+  }
+  for(double shift:{-0.1,0.1}) {
+    checkAcquiredText(Mode::Mfsk16,4000,shift);
+    checkAcquiredText(Mode::Mfsk32,4000,shift);
+    checkAcquiredText(Mode::Mfsk64,6000,shift);
   }
   std::printf("MFSK soft-bit chain: 482 delay symbols, 4049 noisy FEC bits, 6 x 1024 audio-to-bit fixtures (3 modes, clean/4 symbol erasure); bitstream=%zu B\n",sizeof(Bitstream));
 }

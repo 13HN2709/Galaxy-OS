@@ -99,6 +99,11 @@ jobs:
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic firmware/galaxy-os/tests/mfsk_bitstream_host_tests.cpp -o "$RUNNER_TEMP/mfsk-bitstream-host"
           "$RUNNER_TEMP/mfsk-bitstream-host"
 
+      - name: Verify isolated MFSK symbol-time acquisition (host only)
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic firmware/galaxy-os/tests/mfsk_timing_host_tests.cpp -o "$RUNNER_TEMP/mfsk-timing-host"
+          "$RUNNER_TEMP/mfsk-timing-host"
+
       - name: Verify JS8 NORMAL raw RX against pinned official WAV (host only)
         run: bash firmware/galaxy-os/tests/run_js8_host_tests.sh
 
