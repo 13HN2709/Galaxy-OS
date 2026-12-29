@@ -1,5 +1,6 @@
 #include "../src/digital/mfsk/MfskBitstream.h"
 #include "../src/digital/mfsk/MfskQualityGate.h"
+#include "../src/digital/mfsk/MfskTextSession.h"
 #include "../src/digital/mfsk/MfskToneBank.h"
 #include "../src/digital/mfsk/MfskVaricode.h"
 #include "../src/digital/mfsk/MfskSymbolTiming.h"
@@ -339,6 +340,7 @@ static void checkFldigiReference(Mode mode,uint32_t rate,float shift,int clockPp
   const char* trace=mode==Mode::Mfsk64?mfsk_reference::kToneTrace64:mfsk_reference::kToneTrace16And32;
   CenterSearch search; SymbolTiming timing; Bitstream fec; VaricodeRx parser;
   QualifiedBitstream qualified; VaricodeRx qualifiedParser; std::string gated;
+  TextSession session; assert(session.configure(mode,1500.0f,rate));
   assert(search.configure(mode,1500.0f,rate));
   bool centerFound=false;
   unsigned locks=0,losses=0,erasures=0;
@@ -360,6 +362,7 @@ static void checkFldigiReference(Mode mode,uint32_t rate,float shift,int clockPp
       phase+=6.283185307179586*frequency/rate;
       if(phase>=6.283185307179586)phase-=6.283185307179586;
       const int16_t sample=int16_t(std::lround((noisy&&locks?5000.0:12000.0)*std::cos(phase)+int(random32()%(noisy&&locks?5001:401))-(noisy&&locks?2500:200)));
+      session.push(sample);
       if(!centerFound) {
         if(search.push(sample,center)) {
           assert(std::fabs(center-actualCenter)<0.1*toneSpacing(mode));
@@ -393,6 +396,9 @@ static void checkFldigiReference(Mode mode,uint32_t rate,float shift,int clockPp
   const std::string expected=mfsk_reference::kExpectedTail;
   const auto pos=text.find(expected);
   const auto gatedPos=gated.find(expected);
+  const std::string presented=session.output().text();
+  assert(session.output().size()<=TextOutput::kCapacity);
+  assert(presented.find(expected)!=std::string::npos);
   if(gatedPos==std::string::npos)std::fprintf(stderr,"noisy=%d mode=%f locks=%u erasures=%u raw=%zu gated=%zu\nRAW=[%s]\nGATED=[%s]\n",noisy,double(toneSpacing(mode)),locks,erasures,text.size(),gated.size(),text.c_str(),gated.c_str());
   assert(gatedPos!=std::string::npos);
   assert(gated.size()-gatedPos-expected.size()<=3);
@@ -489,6 +495,7 @@ static void checkQualityWindows() {
 // which should acquire this signal despite its unrelated coded data.
 static void checkUnrelatedTones(Mode mode,uint32_t rate,unsigned trial) {
   ToneBank bank;CenterSearch search;SymbolTiming timing;QualifiedBitstream direct, acquired;
+  TextSession session;assert(session.configure(mode,1500,rate));
   assert(bank.configure(mode,1500,rate));assert(search.configure(mode,1500,rate));
   const size_t n=bank.symbolSamples();std::vector<int16_t> audio(n);
   double phase=.45,phase2=.12;bool found=false;unsigned locks=0,aligned=0;
@@ -501,6 +508,7 @@ static void checkUnrelatedTones(Mode mode,uint32_t rate,unsigned trial) {
       if(phase2>=6.283185307179586)phase2-=6.283185307179586;
       const double second=trial==3?7500.0*std::cos(phase2):0.0;
       x=int16_t(std::lround(7500.0*std::cos(phase)+second+int(random32()%801)-400));
+      session.push(x);
       if(!found){float center=0;if(search.push(x,center)){found=true;assert(timing.configure(mode,center,rate,true,true));}continue;}
       SymbolMetrics m;auto event=timing.push(x,m);
       if(event==TimingEvent::Acquired){++locks;acquired.reset();}
@@ -517,12 +525,17 @@ static void checkUnrelatedTones(Mode mode,uint32_t rate,unsigned trial) {
     QualifiedBit b[2];auto count=direct.push(q,b);
     for(unsigned k=0;k<count;++k)assert(b[k].event!=QualityEvent::Bit);
   }
-  if(trial<3)assert(locks==1&&aligned>800);
+  if(trial<3) {
+    assert(locks==1&&aligned>800);
+    assert(session.acquisitions()>=2&&session.losses()>=1); // quality timeout and new center search
+  }
+  assert(session.output().size()==0 && session.state()!=TextState::PicturePaused);
 }
 
 
 static void checkWrongMode(Mode expected,Mode transmitted,uint32_t rate) {
   CenterSearch search;SymbolTiming timing;QualifiedBitstream fec;
+  TextSession session;assert(session.configure(expected,1500,rate));
   assert(search.configure(expected,1500,rate));
   const char* trace=transmitted==Mode::Mfsk64?mfsk_reference::kToneTrace64:mfsk_reference::kToneTrace16And32;
   bool found=false;double phase=.3;
@@ -532,6 +545,7 @@ static void checkWrongMode(Mode expected,Mode transmitted,uint32_t rate) {
     for(unsigned j=0;j<samplesPerSymbol(transmitted,rate);++j) {
       phase+=6.283185307179586*f/rate;if(phase>=6.283185307179586)phase-=6.283185307179586;
       int16_t x=int16_t(std::lround(10000*std::cos(phase)+int(random32()%401)-200));
+      session.push(x);
       if(!found){float center=0;if(search.push(x,center)){found=true;assert(timing.configure(expected,center,rate,true,true));}continue;}
       SymbolMetrics m;auto event=timing.push(x,m);
       if(event==TimingEvent::Acquired)fec.reset();
@@ -543,12 +557,131 @@ static void checkWrongMode(Mode expected,Mode transmitted,uint32_t rate) {
       }
     }
   }
+  assert(session.output().size()==0 && session.state()!=TextState::PicturePaused);
+}
+
+
+static void sendOutput(TextOutput& out,const std::string& str) {
+  for(unsigned char c:str)out.accept({c>=32&&c<=126?VaricodeKind::TextOctet:VaricodeKind::Control,c});
+}
+static void checkTextOutput() {
+  TextOutput out;
+  sendOutput(out,"One\r\nTwo\rThree\nFour\n\n");
+  assert(std::string(out.text())=="One\nTwo\nThree\nFour\n\n");
+  out.reset();
+  const std::string ordinary="Pic? Picture Pic:0x9; Pic:9x0; Pic:4096x10; Pic:20x5Cp3; Pic:9X7; PPiPiPPicX";
+  sendOutput(out,ordinary);
+  assert(std::string(out.text())==ordinary&&!out.picturePaused());
+  for(const char* marker:{"Pic:1x1;","Pic:4095x4095C;","Pic:320x240p4;","Pic:12x34Cp2;","Pic:9x9Cp8;"}) {
+    out.reset();sendOutput(out,"BEFORE ");sendOutput(out,marker);
+    assert(out.picturePaused() && std::string(out.text())=="BEFORE ");
+    auto rev=out.revision();sendOutput(out,"NOT TEXT");
+    assert(out.revision()==rev);
+    out.resume();sendOutput(out,"AFTER");assert(std::string(out.text())=="BEFORE \nAFTER");
+  }
+  out.reset();sendOutput(out,"first Pic:30");out.boundary();sendOutput(out,"x40; second");
+  assert(!out.picturePaused()&&std::string(out.text())=="first \nx40; second");
+  out.reset();sendOutput(out,"abcP");out.accept({VaricodeKind::Control,4});
+  sendOutput(out,"again");assert(std::string(out.text())=="abcP\nagain");
+  for(unsigned c=0;c<256;++c) {
+    out.reset();out.accept({(c>=32&&c<=126)||c>=160?VaricodeKind::TextOctet:VaricodeKind::Control,uint8_t(c)});
+    if(c=='P')out.accept({VaricodeKind::Control,4});
+    if(c>=32&&c<=126)assert(out.size()==1&&out.text()[0]==char(c));
+    else if(c==10||c==13)assert(std::string(out.text())=="\n");
+    else assert(out.size()==0);
+  }
+  // 1000 bounded suffix tests against independent std::string history.
+  out.reset();std::string expected;
+  for(unsigned i=0;i<1000;++i) {
+    unsigned n=random32()%85+1;
+    for(unsigned j=0;j<n;++j) {
+      char c=char(32+random32()%95);if(c=='P')c='Q';
+      out.accept({VaricodeKind::TextOctet,uint8_t(c)});expected+=c;
+    }
+    if(expected.size()>384)expected.erase(0,expected.size()-384);
+    assert(out.size()==expected.size() && expected==out.text() && out.text()[out.size()]==0);
+  }
+  std::printf("MFSK text output: all 256 octets, 5 picture headers, malformed/gap/CRLF cases, 1000 rolling buffer fixtures\n");
+}
+
+// Independent continuous tone rendering. This helper exercises only the
+// session's public sample entry, gap, stop and explicit resume.
+static void feedReference(TextSession& session,Mode mode,uint32_t rate,unsigned begin=0,unsigned count=100000) {
+  const char* trace=mode==Mode::Mfsk64?mfsk_reference::kToneTrace64:mfsk_reference::kToneTrace16And32;
+  const unsigned length=unsigned(std::strlen(trace));
+  double phase=.45;
+  for(unsigned i=begin;i<length && i-begin<count;++i) {
+    unsigned tone=trace[i]<='9'?trace[i]-'0':trace[i]-'a'+10;
+    const double f=toneFrequency(mode,1500,tone);
+    for(unsigned j=0;j<samplesPerSymbol(mode,rate);++j) {
+      phase+=6.283185307179586*f/rate;if(phase>=6.283185307179586)phase-=6.283185307179586;
+      session.push(int16_t(std::lround(11000*std::cos(phase)+int(random32()%401)-200)));
+    }
+  }
+}
+static void checkTextSessionLifecycle(Mode mode,uint32_t rate) {
+  TextSession session;
+  assert(!session.configure(mode,1500,1234));assert(session.state()==TextState::Idle);
+  assert(!session.configure(mode,std::numeric_limits<float>::quiet_NaN(),rate));
+  assert(session.configure(mode,1500,rate));
+  for(unsigned i=0;i<5000;++i)session.push(0);
+  assert(session.output().size()==0&&!session.resumePicture());
+  // Reset after partially decoded text; no stale FEC/parser data is used.
+  feedReference(session,mode,rate,0,750);
+  const auto before=std::string(session.output().text());
+  assert(!before.empty());
+  // A real timing loss during silence must also restart center acquisition.
+  const unsigned n=samplesPerSymbol(mode,rate);
+  for(unsigned i=0;i<12*n;++i)session.push(0);
+  assert(session.state()==TextState::CenterSearch && session.losses()>=1);
+  const auto retained=std::string(session.output().text());
+  session.gap();assert(session.state()==TextState::CenterSearch&&session.centerHz()==0);
+  assert(std::string(session.output().text())==retained);
+  auto rev=session.output().revision();
+  for(unsigned i=0;i<1000;++i)session.push(0);
+  assert(session.output().revision()==rev);
+  session.gap();feedReference(session,mode,rate);
+  assert(std::string(session.output().text()).find(mfsk_reference::kExpectedTail)!=std::string::npos);
+  assert(session.losses()>=3&&session.acquisitions()>=2);
+  // No additional text after stop; explicit configure clears history.
+  session.stop();rev=session.output().revision();
+  feedReference(session,mode,rate);
+  assert(session.state()==TextState::Idle&&session.output().revision()==rev);
+  assert(session.configure(mode,1500,rate)&&session.output().size()==0&&session.losses()==0);
+}
+static void checkPictureSession(Mode mode,uint32_t rate) {
+  TextSession session;assert(session.configure(mode,1500,rate));
+  std::vector<bool> bits=sequence(1400);bits.resize(bits.size()+32,false);
+  const std::string msg="BEFORE IMAGE CHECK. Pic:320x240Cp4; DO NOT DISPLAY THIS TEXT";
+  for(unsigned char c:msg)appendWord(bits,c);
+  bits.push_back(true);bits.resize(bits.size()+300+(bits.size()&1u),false);
+  EncoderFixture enc;TxInterleaveFixture tx;
+  static constexpr unsigned toneLabel[16]={0,1,3,2,7,6,4,5,15,14,12,13,8,9,11,10};
+  double phase=.9;
+  for(unsigned i=0;i<bits.size();i+=2) {
+    const auto a=enc.pair(bits[i]),b=enc.pair(bits[i+1]);
+    const unsigned w=tx.word(a[0]*8+a[1]*4+b[0]*2+b[1]);
+    const double f=toneFrequency(mode,1500,toneLabel[w]);
+    for(unsigned j=0;j<samplesPerSymbol(mode,rate);++j) {
+      phase+=6.283185307179586*f/rate;if(phase>=6.283185307179586)phase-=6.283185307179586;
+      session.push(int16_t(std::lround(10000*std::cos(phase)+int(random32()%401)-200)));
+    }
+  }
+  const auto text=std::string(session.output().text());
+  assert(session.state()==TextState::PicturePaused && text.find("BEFORE IMAGE CHECK. ")!=std::string::npos);
+  assert(text.find("Pic:")==std::string::npos&&text.find("DO NOT DISPLAY")==std::string::npos);
+  session.gap();feedReference(session,mode,rate);
+  assert(session.state()==TextState::PicturePaused&&text==session.output().text());
+  assert(session.resumePicture()&&session.state()==TextState::CenterSearch);
+  feedReference(session,mode,rate);
+  assert(std::string(session.output().text()).find(mfsk_reference::kExpectedTail)!=std::string::npos);
+  assert(!session.resumePicture());
 }
 
 int main() {
   assert(quantizeSoft(1.0f)==127&&quantizeSoft(-1.0f)==-127);
   assert(quantizeSoft(0.0f)==0&&quantizeSoft(std::numeric_limits<float>::quiet_NaN())==0);
-  checkDelay(); checkFec(); checkVaricode(); checkQualityWindows();
+  checkDelay(); checkFec(); checkVaricode(); checkQualityWindows(); {const auto saved=rng;checkTextOutput();rng=saved;}
   for(bool fades:{false,true}) {
     checkPipeline(Mode::Mfsk16,4000,fades);
     checkPipeline(Mode::Mfsk32,4000,fades);
@@ -592,6 +725,11 @@ int main() {
   }
   for(auto a:{Mode::Mfsk16,Mode::Mfsk32,Mode::Mfsk64})
     for(auto b:{Mode::Mfsk16,Mode::Mfsk32,Mode::Mfsk64})if(a!=b)checkWrongMode(a,b,6000);
+  for(auto mode:{Mode::Mfsk16,Mode::Mfsk32,Mode::Mfsk64}) {
+    const uint32_t rate=mode==Mode::Mfsk64?6000:4000;
+    checkTextSessionLifecycle(mode,rate);checkPictureSession(mode,rate);
+  }
+  std::printf("MFSK text session: 18 reference traces / 4032 tail octets, 18 unrelated/wrong-mode cases, 3 gap/stop and 3 picture pause/resume fixtures; state=%zu B\n",sizeof(TextSession));
   std::printf("MFSK qualified Fldigi reference: 18 traces, 4032 exact tail octets; 12 unrelated/competing-tone and 6 wrong-mode fixtures rejected\n");
   std::printf("MFSK soft-bit chain: 482 delay symbols, 4049 noisy FEC bits, 6 x 1024 audio-to-bit fixtures (3 modes, clean/4 symbol erasure); bitstream=%zu B\n",sizeof(Bitstream));
 }
