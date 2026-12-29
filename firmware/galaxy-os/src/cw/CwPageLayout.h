@@ -4,6 +4,7 @@
 #include <string.h>
 #include "../locale/LocaleFont.h"
 #include "../locale/DecoderText.h"
+#include "../display/DecoderTextLayout.h"
 
 // Shared FT8-family receive page geometry for CW and RTTY.
 namespace CwPageLayout {
@@ -61,68 +62,21 @@ template<class Canvas> inline void draw(Canvas& c,uint32_t frequencyKHz, const c
     }
   }
 
-  // RTTY supplies its own measured text layout; other callers retain the legacy layout.
+  // RTTY may still draw its own body; all other stream pages share
+  // the measured three-row geometry. Header, meter and footer are untouched.
   if(!drawDecoded) return;
 
-  constexpr size_t charsPerLine=34;
-  char lines[4][charsPerLine+1] = {};
-  uint8_t lineCount=0;
-  if(scrollByLines && decoded && decoded[0]) {
-    char current[charsPerLine+1] = {};
-    size_t currentLength=0;
-    auto commitLine=[&]() {
-      if(!currentLength) return;
-      if(lineCount<4) ++lineCount;
-      else {
-        memmove(lines[0],lines[1],3*(charsPerLine+1));
-      }
-      strncpy(lines[lineCount-1],current,charsPerLine);
-      lines[lineCount-1][charsPerLine]=0;
-      currentLength=0;
-      current[0]=0;
-    };
-    const char* p=decoded;
-    while(*p) {
-      while(*p==' ') ++p;
-      if(!*p) break;
-      const char* wordStart=p;
-      while(*p && *p!=' ') ++p;
-      size_t remaining=static_cast<size_t>(p-wordStart);
-      while(remaining) {
-        if(currentLength && currentLength+1+remaining>charsPerLine) commitLine();
-        if(currentLength && currentLength<charsPerLine) current[currentLength++]=' ';
-        const size_t available=charsPerLine-currentLength;
-        const size_t take=remaining<available?remaining:available;
-        memcpy(current+currentLength,wordStart,take);
-        currentLength+=take;
-        current[currentLength]=0;
-        wordStart+=take;
-        remaining-=take;
-        if(remaining) commitLine();
-      }
-    }
-    commitLine();
-  } else if(!scrollByLines) {
-    const size_t length=decoded?strlen(decoded):0;
-    const size_t first=length>charsPerLine*4?length-charsPerLine*4:0;
-    for(int row=0;row<4;++row) {
-      const size_t offset=first+static_cast<size_t>(row)*charsPerLine;
-      if(offset<length) {
-        size_t count=length-offset;
-        if(count>charsPerLine) count=charsPerLine;
-        memcpy(lines[row],decoded+offset,count);
-        lines[row][count]=0;
-      }
-    }
-    lineCount=length?4:0;
-  }
   c.setFont(&lgfx::fonts::FreeSansBold9pt7b);
   c.setTextDatum(TL_DATUM);
   c.setTextColor(0x07E0);
-  for(uint8_t row=0;row<lineCount;++row) {
-    if(lines[row][0]) c.drawString(lines[row],14,58+row*28);
+  const auto measure=[&](const char* row){return c.textWidth(row);};
+  const auto lines=scrollByLines?DecoderTextLayout::wrapWords(decoded,measure):
+    DecoderTextLayout::wrap(decoded,measure);
+  for(size_t row=0;row<lines.count;++row) {
+    if(lines.text[row][0]) c.drawString(lines.text[row],DecoderTextLayout::kLeft,
+      DecoderTextLayout::kTop+static_cast<int>(row)*DecoderTextLayout::kRowStep);
   }
-  if(!lineCount) {
+  if(!lines.count) {
     c.setTextDatum(ML_DATUM);
     c.setTextColor(cyan);
     GalaxyLocale::Font::drawFit(c,waitingText?waitingText:GalaxyLocale::DecoderText::Wait,14,65,292,&lgfx::fonts::FreeSansBold9pt7b);
