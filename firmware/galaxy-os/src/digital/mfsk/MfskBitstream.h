@@ -44,6 +44,12 @@ private:
 };
 
 struct DecodedBit { bool ready=false, bit=false; };
+// Evidence and loss of the best cumulative path at the latest coded pair.
+// Because the previous maximum was normalized to zero, loss is nonnegative.
+struct PairQuality {
+  uint16_t evidence=0, loss=0;
+  uint8_t weak=0;
+};
 class Viterbi {
 public:
   static constexpr std::size_t kTraceback=48;
@@ -53,8 +59,9 @@ public:
     for(auto& v: metric_) v=0;
     for(auto& v: next_) v=0;
     for(auto& v: decision_) v=0;
-    cursor_=filled_=0;
+    cursor_=filled_=0; quality_={};
   }
+  PairQuality quality() const { return quality_; }
   // R=1/2, K=7, outputs 0x6d then 0x4f in the reference stream.
   // Soft inputs need not be calibrated LLR; zero conveys no evidence.
   DecodedBit push(SoftBit first, SoftBit second) {
@@ -69,6 +76,10 @@ public:
       else next_[n]=a;
       if(next_[n]>best) { best=next_[n]; bestState=n; }
     }
+    const int16_t absFirst=first<0?-int16_t(first):int16_t(first);
+    const int16_t absSecond=second<0?-int16_t(second):int16_t(second);
+    quality_={uint16_t(absFirst+absSecond),uint16_t(absFirst+absSecond-best),
+              uint8_t((absFirst<24)+(absSecond<24))};
     // Normalizing every step bounds metrics. Any state can follow any
     // earlier state in six input steps; the difference is bounded by the
     // score spread over those steps, safely below int16_t capacity.
@@ -100,6 +111,7 @@ private:
   int16_t metric_[64]{},next_[64]{};
   uint64_t decision_[kTraceback]{};
   uint8_t cursor_=0,filled_=0;
+  PairQuality quality_{};
 };
 
 // One call per already aligned 16-tone symbol. At most two output bits.

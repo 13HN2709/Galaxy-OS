@@ -1,4 +1,5 @@
 #include "../src/digital/mfsk/MfskBitstream.h"
+#include "../src/digital/mfsk/MfskQualityGate.h"
 #include "../src/digital/mfsk/MfskToneBank.h"
 #include "../src/digital/mfsk/MfskVaricode.h"
 #include "../src/digital/mfsk/MfskSymbolTiming.h"
@@ -334,9 +335,10 @@ static void checkAcquiredText(Mode mode,uint32_t rate,double shift,bool unknownC
 // traces come from PCM rendered by pinned upstream modem components; neither
 // TX Gray mapping nor FEC is computed by this test. Audio is rendered locally
 // from the independent measured indices, without a network dependency.
-static void checkFldigiReference(Mode mode,uint32_t rate,float shift,int clockPpm=0) {
+static void checkFldigiReference(Mode mode,uint32_t rate,float shift,int clockPpm=0,bool noisy=false) {
   const char* trace=mode==Mode::Mfsk64?mfsk_reference::kToneTrace64:mfsk_reference::kToneTrace16And32;
   CenterSearch search; SymbolTiming timing; Bitstream fec; VaricodeRx parser;
+  QualifiedBitstream qualified; VaricodeRx qualifiedParser; std::string gated;
   assert(search.configure(mode,1500.0f,rate));
   bool centerFound=false;
   unsigned locks=0,losses=0,erasures=0;
@@ -357,7 +359,7 @@ static void checkFldigiReference(Mode mode,uint32_t rate,float shift,int clockPp
     for(size_t j=0;j<length;++j) {
       phase+=6.283185307179586*frequency/rate;
       if(phase>=6.283185307179586)phase-=6.283185307179586;
-      const int16_t sample=int16_t(std::lround(12000.0*std::cos(phase)+int(random32()%401)-200));
+      const int16_t sample=int16_t(std::lround((noisy&&locks?5000.0:12000.0)*std::cos(phase)+int(random32()%(noisy&&locks?5001:401))-(noisy&&locks?2500:200)));
       if(!centerFound) {
         if(search.push(sample,center)) {
           assert(std::fabs(center-actualCenter)<0.1*toneSpacing(mode));
@@ -367,8 +369,8 @@ static void checkFldigiReference(Mode mode,uint32_t rate,float shift,int clockPp
       }
       SymbolMetrics met;
       const auto event=timing.push(sample,met);
-      if(event==TimingEvent::Acquired){++locks;fec.reset();parser.reset();}
-      else if(event==TimingEvent::Lost){++losses;fec.reset();parser.reset();centerFound=false;search.reset();}
+      if(event==TimingEvent::Acquired){++locks;fec.reset();parser.reset();qualified.reset();qualifiedParser.reset();}
+      else if(event==TimingEvent::Lost){++losses;fec.reset();parser.reset();qualified.reset();qualifiedParser.reset();centerFound=false;search.reset();}
       else if(event==TimingEvent::Symbol||event==TimingEvent::Erasure) {
         SoftBit q[4]{};
         if(event==TimingEvent::Symbol)for(unsigned k=0;k<4;++k)q[k]=quantizeSoft(met.soft[k]);
@@ -376,24 +378,177 @@ static void checkFldigiReference(Mode mode,uint32_t rate,float shift,int clockPp
         bool bits[2]{};
         const auto count=fec.push(q,bits);
         for(unsigned k=0;k<count;++k){const auto e=parser.push(bits[k]);if(isOctet(e))text+=char(e.byte);}
+        QualifiedBit filtered[2]{};
+        const auto countFiltered=qualified.push(q,filtered);
+        for(unsigned k=0;k<countFiltered;++k) {
+          if(filtered[k].event==QualityEvent::Closed)qualifiedParser.reset();
+          if(filtered[k].event==QualityEvent::Bit) {
+            const auto e=qualifiedParser.push(filtered[k].bit);if(isOctet(e))gated+=char(e.byte);
+          }
+        }
       }
     }
   }
   // Carrier-only zero flush can trigger Lost after the complete message.
   const std::string expected=mfsk_reference::kExpectedTail;
   const auto pos=text.find(expected);
+  const auto gatedPos=gated.find(expected);
+  if(gatedPos==std::string::npos)std::fprintf(stderr,"noisy=%d mode=%f locks=%u erasures=%u raw=%zu gated=%zu\nRAW=[%s]\nGATED=[%s]\n",noisy,double(toneSpacing(mode)),locks,erasures,text.size(),gated.size(),text.c_str(),gated.c_str());
+  assert(gatedPos!=std::string::npos);
+  assert(gated.size()-gatedPos-expected.size()<=3);
+  for(size_t i=gatedPos+expected.size();i<gated.size();++i)assert(gated[i]=='\r'||gated[i]=='\x04');
   assert(locks==1&&losses<=1&&erasures==0&&pos!=std::string::npos);
   assert(text.size()-pos-expected.size()<=3); // only CR/EOT/CR after payload
   for(size_t i=pos+expected.size();i<text.size();++i)assert(text[i]=='\r'||text[i]=='\x04');
-  if(clockPpm) std::printf("Fldigi independent clock trace: %.3f baud, %+d ppm, %zu exact tail octets\n",double(toneSpacing(mode)),clockPpm,expected.size());
+  if(noisy) std::printf("Fldigi noisy qualified trace: %.3f baud, %zu exact tail octets\n",double(toneSpacing(mode)),expected.size());
+  else if(clockPpm) std::printf("Fldigi independent clock trace: %.3f baud, %+d ppm, %zu exact tail octets\n",double(toneSpacing(mode)),clockPpm,expected.size());
   else std::printf("Fldigi independently measured tone trace: %.3f baud, %+0.2f tones, %zu exact tail octets\n",
                   double(toneSpacing(mode)),double(shift),expected.size());
+}
+
+
+// Exercise the exact pair metric and its traceback-aligned window, without
+// tone/timing acquisition. Independent encoder fixtures continue through
+// distributed and contiguous erasures and deliberately wrong high-confidence data.
+static void checkQualityWindows() {
+  unsigned passed=0;
+  for(unsigned seed=0;seed<32;++seed) {
+    auto input=sequence(2400); EncoderFixture enc;
+    Viterbi decoder; QualityGate gate;
+    unsigned opened=0,closed=0,valid=0;
+    bool previous=false;
+    for(unsigned i=0;i<input.size();++i) {
+      auto pair=enc.pair(input[i]);
+      SoftBit a=pair[0]?120:-120,b=pair[1]?110:-110;
+      if(i>200&&i<700&&i%53==0)a=-a;
+      if(i>=350&&i<414&&i%8==6)a=b=0;
+      if(i>=600&&i<608)a=b=0;
+      // Noise mimicking a very strong signal. The later reference encoder
+      // continues, so recovery after fresh clean evidence is observable.
+      if(i>=800&&i<1400) {a=(random32()&1u)?127:-127;b=(random32()&1u)?127:-127;}
+      auto bit=decoder.push(a,b);
+      const auto q=decoder.quality();
+      assert(q.evidence==unsigned(std::abs(int(a))+std::abs(int(b))));
+      assert(q.loss<=2*q.evidence);
+      auto result=gate.push(q,bit);
+      if(gate.open()&&!previous)++opened;
+      if(result.event==QualityEvent::Closed) {++closed;assert(!gate.open());}
+      if(result.event==QualityEvent::Bit) {
+        assert(i>=QualityGate::kWindow+QualityGate::kConfirm-2);
+        // No erroneous output around corruption onset; gate must shut
+        // before any of the intentionally corrupted future bits can emerge.
+        assert(i-47<800 || i-47>=1400);
+        assert(i-47<600 || i-47>=608);
+        if(result.bit!=input[i-47])std::fprintf(stderr,"bad seed=%u i=%u loss=%u evidence=%u weak=%u\n",seed,i,gate.loss(),gate.evidence(),gate.weak());
+        assert(result.bit==input[i-47]);
+        ++valid;
+      }
+      if(i==500||i==750)assert(gate.open());
+      if(i==647)assert(!gate.open());
+      if(i==847||i==1200)assert(!gate.open());
+      if(i==1600)assert(gate.open());
+      previous=gate.open();
+    }
+    assert(opened==3&&closed==2&&valid>1000);
+    decoder.reset();gate.reset();
+    for(unsigned i=0;i<500;++i) {
+      auto bit=decoder.push(0,0);
+      assert(gate.push(decoder.quality(),bit).event==QualityEvent::Waiting);
+    }
+    ++passed;
+  }
+  // Strong completely random coded pairs, weak random soft evidence, and
+  // continuous erasures must not open even when the Viterbi has a best path.
+  for(unsigned trial=0;trial<64;++trial) {
+    Viterbi decoder;QualityGate gate;
+    for(unsigned i=0;i<2048;++i) {
+      SoftBit a=(random32()&1u)?127:-127,b=(random32()&1u)?127:-127;
+      if(trial%3==1){a=int8_t(int(random32()%41)-20);b=int8_t(int(random32()%41)-20);}
+      if(trial%3==2)a=b=0;
+      auto bit=decoder.push(a,b);
+      assert(gate.push(decoder.quality(),bit).event==QualityEvent::Waiting);
+    }
+  }
+  // Long no-evidence interval must close a previously good gate, and fresh
+  // confirmation is mandatory after reset. Check invalid metric handling.
+  QualityGate gate;
+  for(unsigned i=0;i<200;++i)gate.push({254,0,0},{true,true});
+  assert(gate.open());
+  assert(gate.push({257,0,0},{true,true}).event==QualityEvent::Closed);
+  assert(!gate.open() && gate.evidence()==0);
+  for(unsigned i=0;i<200;++i)gate.push({254,0,0},{true,true});
+  assert(gate.open());
+  unsigned close=0;
+  for(unsigned i=0;i<200;++i)close+=gate.push({0,0,2},{true,true}).event==QualityEvent::Closed;
+  assert(close==1&&!gate.open());
+  std::printf("MFSK quality windows: %u fade/error/recovery fixtures, 64 random/weak/erased streams; no gated corrupt bits; qualified=%zu B\n",passed,sizeof(QualifiedBitstream));
+}
+
+// These are strong, properly timed 16-tone signals but NOT encoded by the
+// MFSK FEC. Test both direct symbol metrics and the real center/timing path,
+// which should acquire this signal despite its unrelated coded data.
+static void checkUnrelatedTones(Mode mode,uint32_t rate,unsigned trial) {
+  ToneBank bank;CenterSearch search;SymbolTiming timing;QualifiedBitstream direct, acquired;
+  assert(bank.configure(mode,1500,rate));assert(search.configure(mode,1500,rate));
+  const size_t n=bank.symbolSamples();std::vector<int16_t> audio(n);
+  double phase=.45,phase2=.12;bool found=false;unsigned locks=0,aligned=0;
+  for(unsigned i=0;i<1000;++i) {
+    unsigned tone=random32()&15u,other=(tone+5+(random32()%6))&15u;
+    double f=toneFrequency(mode,1500,tone),f2=toneFrequency(mode,1500,other);
+    for(auto& x:audio) {
+      phase+=6.283185307179586*f/rate;phase2+=6.283185307179586*f2/rate;
+      if(phase>=6.283185307179586)phase-=6.283185307179586;
+      if(phase2>=6.283185307179586)phase2-=6.283185307179586;
+      const double second=trial==3?7500.0*std::cos(phase2):0.0;
+      x=int16_t(std::lround(7500.0*std::cos(phase)+second+int(random32()%801)-400));
+      if(!found){float center=0;if(search.push(x,center)){found=true;assert(timing.configure(mode,center,rate,true,true));}continue;}
+      SymbolMetrics m;auto event=timing.push(x,m);
+      if(event==TimingEvent::Acquired){++locks;acquired.reset();}
+      else if(event==TimingEvent::Lost){acquired.reset();search.reset();found=false;}
+      else if(event==TimingEvent::Symbol||event==TimingEvent::Erasure) {
+        SoftBit q[4]{};if(event==TimingEvent::Symbol){++aligned;for(unsigned k=0;k<4;++k)q[k]=quantizeSoft(m.soft[k]);}
+        QualifiedBit b[2];auto count=acquired.push(q,b);
+        for(unsigned k=0;k<count;++k)assert(b[k].event!=QualityEvent::Bit);
+      }
+    }
+    auto m=bank.analyse(audio.data(),n);
+    SoftBit q[4]{};
+    if(m.dominant)for(unsigned k=0;k<4;++k)q[k]=quantizeSoft(m.soft[k]);
+    QualifiedBit b[2];auto count=direct.push(q,b);
+    for(unsigned k=0;k<count;++k)assert(b[k].event!=QualityEvent::Bit);
+  }
+  if(trial<3)assert(locks==1&&aligned>800);
+}
+
+
+static void checkWrongMode(Mode expected,Mode transmitted,uint32_t rate) {
+  CenterSearch search;SymbolTiming timing;QualifiedBitstream fec;
+  assert(search.configure(expected,1500,rate));
+  const char* trace=transmitted==Mode::Mfsk64?mfsk_reference::kToneTrace64:mfsk_reference::kToneTrace16And32;
+  bool found=false;double phase=.3;
+  for(unsigned i=0;trace[i];++i) {
+    unsigned tone=trace[i]<='9'?trace[i]-'0':trace[i]-'a'+10;
+    double f=toneFrequency(transmitted,1500,tone);
+    for(unsigned j=0;j<samplesPerSymbol(transmitted,rate);++j) {
+      phase+=6.283185307179586*f/rate;if(phase>=6.283185307179586)phase-=6.283185307179586;
+      int16_t x=int16_t(std::lround(10000*std::cos(phase)+int(random32()%401)-200));
+      if(!found){float center=0;if(search.push(x,center)){found=true;assert(timing.configure(expected,center,rate,true,true));}continue;}
+      SymbolMetrics m;auto event=timing.push(x,m);
+      if(event==TimingEvent::Acquired)fec.reset();
+      else if(event==TimingEvent::Lost){fec.reset();search.reset();found=false;}
+      else if(event==TimingEvent::Symbol||event==TimingEvent::Erasure) {
+        SoftBit q[4]{};if(event==TimingEvent::Symbol)for(unsigned k=0;k<4;++k)q[k]=quantizeSoft(m.soft[k]);
+        QualifiedBit b[2];auto count=fec.push(q,b);
+        for(unsigned k=0;k<count;++k)assert(b[k].event!=QualityEvent::Bit);
+      }
+    }
+  }
 }
 
 int main() {
   assert(quantizeSoft(1.0f)==127&&quantizeSoft(-1.0f)==-127);
   assert(quantizeSoft(0.0f)==0&&quantizeSoft(std::numeric_limits<float>::quiet_NaN())==0);
-  checkDelay(); checkFec(); checkVaricode();
+  checkDelay(); checkFec(); checkVaricode(); checkQualityWindows();
   for(bool fades:{false,true}) {
     checkPipeline(Mode::Mfsk16,4000,fades);
     checkPipeline(Mode::Mfsk32,4000,fades);
@@ -427,5 +582,16 @@ int main() {
     checkFldigiReference(Mode::Mfsk32,4000,0.0f,ppm);
     checkFldigiReference(Mode::Mfsk64,6000,0.0f,ppm);
   }
+  checkFldigiReference(Mode::Mfsk16,4000,0,0,true);
+  checkFldigiReference(Mode::Mfsk32,4000,0,0,true);
+  checkFldigiReference(Mode::Mfsk64,6000,0,0,true);
+  for(unsigned trial=0;trial<4;++trial) {
+    checkUnrelatedTones(Mode::Mfsk16,4000,trial);
+    checkUnrelatedTones(Mode::Mfsk32,4000,trial);
+    checkUnrelatedTones(Mode::Mfsk64,6000,trial);
+  }
+  for(auto a:{Mode::Mfsk16,Mode::Mfsk32,Mode::Mfsk64})
+    for(auto b:{Mode::Mfsk16,Mode::Mfsk32,Mode::Mfsk64})if(a!=b)checkWrongMode(a,b,6000);
+  std::printf("MFSK qualified Fldigi reference: 18 traces, 4032 exact tail octets; 12 unrelated/competing-tone and 6 wrong-mode fixtures rejected\n");
   std::printf("MFSK soft-bit chain: 482 delay symbols, 4049 noisy FEC bits, 6 x 1024 audio-to-bit fixtures (3 modes, clean/4 symbol erasure); bitstream=%zu B\n",sizeof(Bitstream));
 }
