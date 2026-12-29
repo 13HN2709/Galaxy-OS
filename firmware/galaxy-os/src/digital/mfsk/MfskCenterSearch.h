@@ -1,0 +1,142 @@
+#pragma once
+#include "MfskToneBank.h"
+
+namespace mfsk {
+// Coarse acquisition for a caller-selected MFSK mode. Searches the AUDIO
+// center, not RF frequency. No automatic mode detection or text validity.
+// A successful estimate requires evidence for both ends of a 16-tone lattice.
+// Reset on discontinuities; verify with SymbolTiming and a separate FEC gate.
+class CenterSearch {
+public:
+    static constexpr int kBinsPerTone=8, kRadius=3*kBinsPerTone;
+    static constexpr int kCandidates=2*kRadius+1;
+    static constexpr int kGrid=(int(kTones)-1)*kBinsPerTone+2*kRadius+3;
+    static constexpr unsigned kWindows=192;
+    bool configure(Mode mode,float nominalHz,uint32_t rate) {
+        n_=0;
+        reset();
+        const auto n=samplesPerSymbol(mode,rate);
+        const float spacing=toneSpacing(mode);
+        if(!n||!std::isfinite(nominalHz)||!spacing) return false;
+        const float first=nominalHz-(7.5f+3.0f+1.0f/kBinsPerTone)*spacing;
+        const float last=first+float(kGrid-1)*spacing/kBinsPerTone;
+        if(first<100.0f||last>float(rate)/2.0f-100.0f) return false;
+        nominal_=nominalHz;
+        spacing_=spacing;
+        for(int i=0;i<kGrid;++i)
+            coeff_[i]=2.0f*std::cos(2.0f*kPi*(first+i*spacing/kBinsPerTone)/float(rate));
+        for(std::size_t i=0;i<n;++i) window_[i]=0.5f-0.5f*std::cos(2.0f*kPi*float(i)/float(n));
+        n_=n;
+        return true;
+    }
+    void reset() {
+        filled_=windows_=good_=0;
+        for(auto& c:candidates_) c=Candidate{};
+    }
+    // Returns true only for a new estimate. The output otherwise stays
+    // unchanged. Uses batches of 192 quarter-step overlapping symbol windows.
+    bool push(int16_t sample,float& centerHz) {
+        if(!n_) return false;
+        samples_[filled_++]=sample;
+        if(filled_!=n_) return false;
+        observe();
+        for(std::size_t i=0;i<3*n_/4;++i) samples_[i]=samples_[i+n_/4];
+        filled_=3*n_/4;
+        if(++windows_!=kWindows) return false;
+        const bool found=select(centerHz);
+        windows_=good_=0;
+        for(auto& c:candidates_) c=Candidate{};
+        return found;
+    }
+private:
+    struct Candidate {
+        float residual=0.0f, squared=0.0f;
+        uint16_t tones=0;
+        uint8_t count=0, low=0, high=0;
+    };
+    void observe() {
+        int32_t sum=0;
+        for(std::size_t i=0;i<n_;++i) sum+=samples_[i];
+        const float mean=float(sum)/float(n_);
+        float energy=0;
+        for(std::size_t i=0;i<n_;++i) {
+            const float x=(float(samples_[i])-mean)*window_[i];
+            weighted_[i]=x;
+            energy+=x*x;
+        }
+        if(!(energy>float(n_))) return;
+        int best=0;
+        for(int k=0;k<kGrid;++k) {
+            float a=0,b=0;
+            const float c=coeff_[k];
+            for(std::size_t i=0;i<n_;++i) {
+                const float q=weighted_[i]+c*a-b;
+                b=a;a=q;
+            }
+            const float p=a*a+b*b-c*a*b;
+            power_[k]=p>0.0f?p:0.0f;
+            if(power_[k]>power_[best]) best=k;
+        }
+        // Edge peaks cannot be interpolated. A large concentration in
+        // a single tone is needed before a window can vote.
+        if(best==0||best==kGrid-1||power_[best]<0.29f*float(n_)*energy) return;
+        const float l=power_[best-1],m=power_[best],r=power_[best+1];
+        const float curvature=2.0f*m-l-r;
+        if(!(curvature>0.0f)) return;
+        float delta=0.5f*(r-l)/curvature;
+        if(!std::isfinite(delta)||std::fabs(delta)>0.51f) return;
+        // A second comparable peak a full tone away is not clean evidence.
+        float rival=0;
+        for(int k=0;k<kGrid;++k)
+            if(std::abs(k-best)>=kBinsPerTone+2&&power_[k]>rival) rival=power_[k];
+        if(m<2.0f*rival) return;
+        ++good_;
+        const float peak=float(best)+delta;
+        for(int k=0;k<kCandidates;++k) {
+            const float rel=(peak-float(k+1))/kBinsPerTone;
+            const int tone=int(std::floor(rel+0.5f));
+            const float error=rel-float(tone);
+            if(tone<0||tone>=int(kTones)||std::fabs(error)>0.18f) continue;
+            auto& c=candidates_[k];
+            ++c.count;
+            c.residual+=error;
+            c.squared+=error*error;
+            c.tones|=uint16_t(1u<<tone);
+            if(tone==0) ++c.low;
+            if(tone==int(kTones)-1) ++c.high;
+        }
+    }
+    bool viable(const Candidate& c) const {
+        unsigned distinct=0;
+        for(uint16_t m=c.tones;m;m>>=1) distinct+=m&1u;
+        return c.count>=36&&unsigned(c.count)*10>=good_*8&&
+               c.low>=2&&c.high>=2&&distinct>=12;
+    }
+    bool select(float& out) const {
+        int best=-1;
+        float score=0.0f;
+        for(int k=0;k<kCandidates;++k) {
+            const auto& c=candidates_[k];
+            if(!viable(c)) continue;
+            // Penalize missing clean peaks as well as lattice residual.
+            const float s=(c.squared+0.06f*(good_-c.count))/float(good_);
+            if(best<0||s<score) { best=k;score=s; }
+        }
+        if(best<0) return false;
+        // Do not choose between widely separated plausible lattices.
+        for(int k=0;k<kCandidates;++k)
+            if(std::abs(k-best)>=kBinsPerTone/2&&viable(candidates_[k])) return false;
+        const auto& c=candidates_[best];
+        const float offset=float(best-kRadius)/kBinsPerTone+c.residual/float(c.count);
+        if(std::fabs(offset)>3.0f) return false;
+        out=nominal_+spacing_*offset;
+        return true;
+    }
+    float nominal_=0.0f,spacing_=0.0f;
+    std::size_t n_=0,filled_=0;
+    unsigned windows_=0,good_=0;
+    float coeff_[kGrid]{},power_[kGrid]{},window_[384]{},weighted_[384]{};
+    int16_t samples_[384]{};
+    Candidate candidates_[kCandidates]{};
+};
+} // namespace mfsk

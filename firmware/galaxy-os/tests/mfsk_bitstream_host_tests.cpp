@@ -2,6 +2,7 @@
 #include "../src/digital/mfsk/MfskToneBank.h"
 #include "../src/digital/mfsk/MfskVaricode.h"
 #include "../src/digital/mfsk/MfskSymbolTiming.h"
+#include "../src/digital/mfsk/MfskCenterSearch.h"
 #include <algorithm>
 #include <cassert>
 #include <string>
@@ -256,12 +257,12 @@ static void checkTextPipeline(Mode mode,uint32_t rate,bool fades) {
 }
 
 
-static void checkAcquiredText(Mode mode,uint32_t rate,double shift) {
+static void checkAcquiredText(Mode mode,uint32_t rate,double shift,bool unknownCenter=false) {
   // Start receiving mid-way through an independently encoded, continuous
   // signal. Random prefix allows acquisition and decoder convergence.
   // The actual message follows a long zero separator. Only the exact
   // known suffix is checked: upstream lock/integrity remains a separate gate.
-  std::vector<bool> bits(320);
+  std::vector<bool> bits(unknownCenter?640:320);
   for(unsigned i=0;i<bits.size();++i) bits[i]=(random32()&1u)!=0;
   bits.resize(bits.size()+64,false);
   const std::string message="CQ TEST: Galaxy OS MFSK. HELLO ROCKY! 73\r\n";
@@ -274,7 +275,10 @@ static void checkAcquiredText(Mode mode,uint32_t rate,double shift) {
   SymbolTiming timing;
   Bitstream fec;
   VaricodeRx parser;
-  assert(timing.configure(mode,1500.0f,rate));
+  CenterSearch search;
+  bool centerFound=!unknownCenter;
+  if(unknownCenter) assert(search.configure(mode,1500.0f,rate));
+  else assert(timing.configure(mode,1500.0f,rate));
   const auto samples=samplesPerSymbol(mode,rate);
   const unsigned skip=unsigned(5*samples+samples/3+1);
   static constexpr unsigned toneLabel[16]={0,1,3,2,6,7,5,4,12,13,15,14,10,11,9,8};
@@ -290,6 +294,16 @@ static void checkAcquiredText(Mode mode,uint32_t rate,double shift) {
       if(phase>6.283185307179586) phase-=6.283185307179586;
       const auto x=int16_t(std::lround(6200.0*std::sin(phase)+int(random32()%801)-400+321.0));
       if(index<skip) continue;
+      if(!centerFound) {
+        float center=0;
+        if(search.push(x,center)) {
+          assert(std::fabs(center-(1500.0f+float(shift)*toneSpacing(mode)))<=0.08f*toneSpacing(mode));
+          assert(index<skip+100*samples);
+          assert(timing.configure(mode,center,rate));
+          centerFound=true;
+        }
+        continue;
+      }
       SymbolMetrics m;
       const auto event=timing.push(x,m);
       if(event==TimingEvent::Acquired) { ++locks; fec.reset(); parser.reset(); }
@@ -307,10 +321,10 @@ static void checkAcquiredText(Mode mode,uint32_t rate,double shift) {
       }
     }
   }
-  assert(locks==1 && losses==0);
+  assert(centerFound && locks==1 && losses==0);
   assert(actual.size()>=expected.size());
   assert(std::equal(expected.begin(),expected.end(),actual.end()-expected.size()));
-  std::printf("MFSK acquired %.3f baud: %zu exact suffix octets, fractional midstream start, offset %.2f tones\n",double(toneSpacing(mode)),expected.size(),shift);
+  std::printf("MFSK acquired %.3f baud: %zu exact suffix octets, fractional midstream start, offset %.2f tones (%s center)\n",double(toneSpacing(mode)),expected.size(),shift,unknownCenter?"automatic":"configured");
 }
 
 int main() {
@@ -329,6 +343,11 @@ int main() {
     checkAcquiredText(Mode::Mfsk16,4000,shift);
     checkAcquiredText(Mode::Mfsk32,4000,shift);
     checkAcquiredText(Mode::Mfsk64,6000,shift);
+  }
+  for(double shift:{-2.37,2.63}) {
+    checkAcquiredText(Mode::Mfsk16,4000,shift,true);
+    checkAcquiredText(Mode::Mfsk32,4000,shift,true);
+    checkAcquiredText(Mode::Mfsk64,6000,shift,true);
   }
   std::printf("MFSK soft-bit chain: 482 delay symbols, 4049 noisy FEC bits, 6 x 1024 audio-to-bit fixtures (3 modes, clean/4 symbol erasure); bitstream=%zu B\n",sizeof(Bitstream));
 }
