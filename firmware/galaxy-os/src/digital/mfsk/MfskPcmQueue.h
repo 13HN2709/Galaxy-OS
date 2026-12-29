@@ -2,7 +2,7 @@
 // Isolated SPSC transport for future 4-kHz MFSK worker. Not a capture
 // subscription, task, lifecycle or real-time scheduling implementation.
 #include "MfskTextSession.h"
-#include <atomic>
+#include "MfskSyncBackend.h"
 
 namespace mfsk {
 struct PcmBlock {
@@ -21,10 +21,12 @@ struct PcmBlock {
 
 class PcmQueue {
 public:
+    PcmQueue()=default;
+    PcmQueue(const PcmQueue&)=delete;
+    PcmQueue& operator=(const PcmQueue&)=delete;
     static constexpr uint32_t kCapacity=16;
     static_assert((kCapacity&(kCapacity-1))==0,"power of two");
-    static_assert(std::atomic<uint32_t>::is_always_lock_free,"bounded atomic indices");
-    // Producer only. Never waits, allocates, performs DSP or overwrites
+    // Producer only. Single attempt, never spin-waits, allocates, performs DSP or overwrites
     // unread samples. Copies borrowed capture buffer before returning.
     bool tryPush(const int16_t* samples,std::size_t count,int64_t startUs,
                  bool sourceGap=false) {
@@ -59,21 +61,43 @@ public:
     // Consumer only. Return an independent copy; producer may reuse slot
     // immediately after read-index publication, not before.
     bool tryPop(PcmBlock& out) {
+#if defined(MFSK_USE_ESP_CRITICAL)
+        ShortCritical guard(mux_,true);
+        if(!guard||read_==write_)return false; // contended is not necessarily empty
+        out=blocks_[read_&(kCapacity-1)];
+        ++read_;
+#else
         const auto r=read_.load(std::memory_order_relaxed);
         if(r==write_.load(std::memory_order_acquire))return false;
         out=blocks_[r&(kCapacity-1)];
         read_.store(r+1,std::memory_order_release);
+#endif
         return true;
     }
     // Only with producer AND consumer proven quiescent, including any
     // snapshotted callback. unsubscribe() alone is not that guarantee.
     void resetQuiescent() {
+#if defined(MFSK_USE_ESP_CRITICAL)
+        ShortCritical guard(mux_); // caller has proven both sides idle
+        read_=write_=0;
+#else
         read_.store(0,std::memory_order_relaxed);
         write_.store(0,std::memory_order_relaxed);
+#endif
         gapPending_=false;
     }
 private:
     bool tryPushBlock(const PcmBlock& block) {
+#if defined(MFSK_USE_ESP_CRITICAL)
+        ShortCritical guard(mux_,true);
+        if(!guard||uint32_t(write_-read_)>=kCapacity) {
+            gapPending_=true;return false; // producer-owned, even without guard
+        }
+        auto& dst=blocks_[write_&(kCapacity-1)];
+        dst=block;dst.gapBefore=block.gapBefore||gapPending_;
+        gapPending_=false;
+        ++write_;
+#else
         const auto w=write_.load(std::memory_order_relaxed);
         if(uint32_t(w-read_.load(std::memory_order_acquire))>=kCapacity) {
             gapPending_=true;return false;
@@ -82,10 +106,16 @@ private:
         dst=block;dst.gapBefore=block.gapBefore||gapPending_;
         gapPending_=false;
         write_.store(w+1,std::memory_order_release);
+#endif
         return true;
     }
     PcmBlock blocks_[kCapacity]{};
+#if defined(MFSK_USE_ESP_CRITICAL)
+    portMUX_TYPE mux_=portMUX_INITIALIZER_UNLOCKED;
+    uint32_t write_=0,read_=0; // accessed only in the same critical section
+#else
     std::atomic<uint32_t> write_{0},read_{0};
+#endif
     bool gapPending_=false; // producer-owned
 };
 

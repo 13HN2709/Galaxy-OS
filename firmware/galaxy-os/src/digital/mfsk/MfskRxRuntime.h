@@ -10,27 +10,67 @@ namespace mfsk {
 // after closedAndIdle() is true. Object lifetime must still outlive callbacks.
 class EpochGate {
 public:
+    EpochGate()=default;
+    EpochGate(const EpochGate&)=delete;
+    EpochGate& operator=(const EpochGate&)=delete;
     using Epoch=uint32_t;
     static constexpr Epoch kMaxEpoch=UINT32_MAX>>2;
     bool open(Epoch epoch) {
-        if(!epoch||epoch>kMaxEpoch||!closedAndIdle())return false;
+        if(!epoch||epoch>kMaxEpoch)return false;
+#if defined(MFSK_USE_ESP_CRITICAL)
+        ShortCritical guard(mux_);
+        if((state_&(kBusy|kClosed))!=kClosed)return false;
+        state_=epoch<<2;
+#else
+        if(!closedAndIdle())return false;
         state_.store(epoch<<2,std::memory_order_release);
+#endif
         return true;
     }
     bool tryEnter(Epoch epoch) {
         if(!epoch||epoch>kMaxEpoch)return false;
         uint32_t expected=epoch<<2;
+#if defined(MFSK_USE_ESP_CRITICAL)
+        // Serialise only the single state word, not the admitted operation.
+        // Unlike the queue's try-lock this cannot generate false "inactive"
+        // on transient contention: a producer interprets false as closed.
+        ShortCritical guard(mux_);
+        if(state_!=expected)return false;
+        state_=expected|kBusy;return true;
+#else
         return state_.compare_exchange_strong(expected,expected|kBusy,
                    std::memory_order_acq_rel,std::memory_order_relaxed);
+#endif
     }
-    void leave() { state_.fetch_and(~kBusy,std::memory_order_release); }
-    void close() { state_.fetch_or(kClosed,std::memory_order_acq_rel); }
+    void leave() {
+#if defined(MFSK_USE_ESP_CRITICAL)
+        ShortCritical guard(mux_);state_&=~kBusy;
+#else
+        state_.fetch_and(~kBusy,std::memory_order_release);
+#endif
+    }
+    void close() {
+#if defined(MFSK_USE_ESP_CRITICAL)
+        ShortCritical guard(mux_);state_|=kClosed;
+#else
+        state_.fetch_or(kClosed,std::memory_order_acq_rel);
+#endif
+    }
     bool closedAndIdle() const {
+#if defined(MFSK_USE_ESP_CRITICAL)
+        ShortCritical guard(mux_);return (state_&(kBusy|kClosed))==kClosed;
+#else
         return (state_.load(std::memory_order_acquire)&(kBusy|kClosed))==kClosed;
+#endif
     }
 private:
     static constexpr uint32_t kClosed=1,kBusy=2;
+#if defined(MFSK_USE_ESP_CRITICAL)
+    mutable portMUX_TYPE mux_=portMUX_INITIALIZER_UNLOCKED;
+    uint32_t state_=kClosed;
+#else
     std::atomic<uint32_t> state_{kClosed};
+#endif
 };
 
 enum class InputResult : uint8_t { Inactive, Invalid, Buffered, Queued, Dropped };
