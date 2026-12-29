@@ -102,6 +102,11 @@ jobs:
       - name: Verify JS8 NORMAL raw RX against pinned official WAV (host only)
         run: bash firmware/galaxy-os/tests/run_js8_host_tests.sh
 
+      - name: Verify RTTY pixel-width text wrapping (host only)
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic firmware/galaxy-os/tests/rtty_text_layout_host_tests.cpp -o "$RUNNER_TEMP/rtty-text-layout-host"
+          "$RUNNER_TEMP/rtty-text-layout-host"
+
       - name: Verify isolated HF APRS 300 Bd and AX.25 FCS (host only)
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic firmware/galaxy-os/tests/hf_aprs_host_tests.cpp -o "$RUNNER_TEMP/hf-aprs-host"

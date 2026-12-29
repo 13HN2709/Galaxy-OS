@@ -1,5 +1,6 @@
 #pragma once
 #include "RttySession.h"
+#include "RttyTextLayout.h"
 // Reuse the already imported ATS decoder-page geometry and menu renderer,
 // read-only; CW and FTX implementations are not modified.
 #include "../../cw/CwPageLayout.h"
@@ -16,7 +17,18 @@ template<class Canvas> void draw(Canvas& c,const RttySession::View& v){
     c.setTextColor(0x07FF);GalaxyLocale::Font::drawFit(c,v.stage==Stage::Error?GalaxyLocale::DecoderText::RetryClose:GalaxyLocale::DecoderText::LongExit,160,144,288,&lgfx::fonts::Font2);return;
   }
   char status[32];snprintf(status,sizeof(status),"%s  %.2f Bd",v.signal?"RTTY":GalaxyLocale::DecoderText::Search,v.baud);
-  CwPageLayout::draw(c,v.frequency,status,v.text,GalaxyLocale::DecoderText::WaitRtty,v.signal?500:0,500,v.spectrum?v.bins:nullptr);
+  CwPageLayout::draw(c,v.frequency,status,v.text,GalaxyLocale::DecoderText::WaitRtty,v.signal?500:0,500,v.spectrum?v.bins:nullptr,false,true,false);
+  c.setFont(&lgfx::fonts::FreeSansBold9pt7b);
+  c.setTextDatum(TL_DATUM);
+  c.setTextColor(0x07E0);
+  const auto lines=RttyTextLayout::wrap(v.text,[&](const char* row){return c.textWidth(row);});
+  for(size_t row=0;row<lines.count;++row) {
+    if(lines.text[row][0]) c.drawString(lines.text[row],RttyTextLayout::kLeft,RttyTextLayout::kTop+static_cast<int>(row)*RttyTextLayout::kRowStep);
+  }
+  if(!v.text||!v.text[0]){
+    c.setTextDatum(ML_DATUM);c.setTextColor(0x07FF);
+    GalaxyLocale::Font::drawFit(c,GalaxyLocale::DecoderText::WaitRtty,14,65,292,&lgfx::fonts::FreeSansBold9pt7b);
+  }
   c.setTextDatum(MC_DATUM);c.setTextColor(0x07FF);c.setFont(&lgfx::fonts::Font2);
   GalaxyLocale::Font::drawFit(c,v.bfoAuto?GalaxyLocale::DecoderText::ActionsExit:GalaxyLocale::DecoderText::BfoActionsExit,160,162,304,&lgfx::fonts::Font2);
   if(!v.actions)return;

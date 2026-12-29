@@ -9,7 +9,7 @@
 namespace CwPageLayout {
 template<class Canvas> inline void draw(Canvas& c,uint32_t frequencyKHz, const char* status,
                  const char* decoded, const char* waitingText,
-                 uint16_t level, uint16_t levelMax, const uint8_t* spectrum=nullptr, bool scrollByLines=false, bool drawHeader=true) {
+                 uint16_t level, uint16_t levelMax, const uint8_t* spectrum=nullptr, bool scrollByLines=false, bool drawHeader=true, bool drawDecoded=true) {
   constexpr uint16_t bg=0x0000, blue=0x001F, cyan=0x07FF;
   constexpr int meterSegments=37, yellowStart=25, redStart=32;
   c.fillScreen(bg);
@@ -60,6 +60,9 @@ template<class Canvas> inline void draw(Canvas& c,uint32_t frequencyKHz, const c
       c.fillRect(x,36,6,8,segment<activeSegments?zoneColor:0x2104);
     }
   }
+
+  // RTTY supplies its own measured text layout; other callers retain the legacy layout.
+  if(!drawDecoded) return;
 
   constexpr size_t charsPerLine=34;
   char lines[4][charsPerLine+1] = {};
