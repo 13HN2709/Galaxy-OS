@@ -257,7 +257,7 @@ static void checkTextPipeline(Mode mode,uint32_t rate,bool fades) {
 }
 
 
-static void checkAcquiredText(Mode mode,uint32_t rate,double shift,bool unknownCenter=false) {
+static void checkAcquiredText(Mode mode,uint32_t rate,double shift,bool unknownCenter=false,bool tracking=false) {
   // Start receiving mid-way through an independently encoded, continuous
   // signal. Random prefix allows acquisition and decoder convergence.
   // The actual message follows a long zero separator. Only the exact
@@ -278,7 +278,7 @@ static void checkAcquiredText(Mode mode,uint32_t rate,double shift,bool unknownC
   CenterSearch search;
   bool centerFound=!unknownCenter;
   if(unknownCenter) assert(search.configure(mode,1500.0f,rate));
-  else assert(timing.configure(mode,1500.0f,rate));
+  else assert(timing.configure(mode,1500.0f,rate,tracking));
   const auto samples=samplesPerSymbol(mode,rate);
   const unsigned skip=unsigned(5*samples+samples/3+1);
   static constexpr unsigned toneLabel[16]={0,1,3,2,6,7,5,4,12,13,15,14,10,11,9,8};
@@ -288,7 +288,8 @@ static void checkAcquiredText(Mode mode,uint32_t rate,double shift,bool unknownC
   for(unsigned i=0;i<bits.size();i+=2) {
     auto a=enc.pair(bits[i]),b=enc.pair(bits[i+1]);
     unsigned w=tx.word(a[0]*8+a[1]*4+b[0]*2+b[1]);
-    double freq=1500.0+(double(toneLabel[w])-7.5+shift)*double(toneSpacing(mode));
+    const double wander=tracking&&i/2>128?std::min(1.35,double(i/2-128)*0.0045)*(shift<0?-1.0:1.0):0.0;
+    double freq=1500.0+(double(toneLabel[w])-7.5+shift+wander)*double(toneSpacing(mode));
     for(unsigned j=0;j<samples;++j,++index) {
       phase+=6.283185307179586*freq/double(rate);
       if(phase>6.283185307179586) phase-=6.283185307179586;
@@ -299,7 +300,7 @@ static void checkAcquiredText(Mode mode,uint32_t rate,double shift,bool unknownC
         if(search.push(x,center)) {
           assert(std::fabs(center-(1500.0f+float(shift)*toneSpacing(mode)))<=0.08f*toneSpacing(mode));
           assert(index<skip+100*samples);
-          assert(timing.configure(mode,center,rate));
+          assert(timing.configure(mode,center,rate,tracking));
           centerFound=true;
         }
         continue;
@@ -324,7 +325,7 @@ static void checkAcquiredText(Mode mode,uint32_t rate,double shift,bool unknownC
   assert(centerFound && locks==1 && losses==0);
   assert(actual.size()>=expected.size());
   assert(std::equal(expected.begin(),expected.end(),actual.end()-expected.size()));
-  std::printf("MFSK acquired %.3f baud: %zu exact suffix octets, fractional midstream start, offset %.2f tones (%s center)\n",double(toneSpacing(mode)),expected.size(),shift,unknownCenter?"automatic":"configured");
+  std::printf("MFSK acquired %.3f baud: %zu exact suffix octets, fractional midstream start, offset %.2f tones (%s center%s)\n",double(toneSpacing(mode)),expected.size(),shift,unknownCenter?"automatic":"configured",tracking?", tracking":"");
 }
 
 int main() {
@@ -348,6 +349,11 @@ int main() {
     checkAcquiredText(Mode::Mfsk16,4000,shift,true);
     checkAcquiredText(Mode::Mfsk32,4000,shift,true);
     checkAcquiredText(Mode::Mfsk64,6000,shift,true);
+  }
+  for(double shift:{-2.37,2.63}) {
+    checkAcquiredText(Mode::Mfsk16,4000,shift,true,true);
+    checkAcquiredText(Mode::Mfsk32,4000,shift,true,true);
+    checkAcquiredText(Mode::Mfsk64,6000,shift,true,true);
   }
   std::printf("MFSK soft-bit chain: 482 delay symbols, 4049 noisy FEC bits, 6 x 1024 audio-to-bit fixtures (3 modes, clean/4 symbol erasure); bitstream=%zu B\n",sizeof(Bitstream));
 }

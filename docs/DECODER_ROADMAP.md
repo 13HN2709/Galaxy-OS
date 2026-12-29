@@ -281,3 +281,6 @@ Basis ea69826280e02c60d0542cfd8d1519978115127a; Repo/Dev-Branch und aktuelle Blo
 
 
 - [x] MFSK Paket 5: #253 vollständig grün. Neue isolierte Audio-Mittenfrequenzsuche ±3 Tonabstände bei gewähltem Modus; 168 Frequenz-/Timing-Fixtures, 30 No-Lock-Fixtures und sechs synthetische Audio→Frequenz→Timing→Text-Fixtures mit 252/252 exakten Suffixoktetten lokal grün, einschließlich ASan/UBSan. [Details](MFSK_RX_ROADMAP.md). Noch kein Menü, kein Flash; echtes Referenzmodem, Tracking, Takt-/FEC-Qualitätsgate und ESP32-Ressourcenprüfung offen. Bestehende Empfangsroutinen unverändert.
+
+
+- [x] MFSK Paket 6: #254 vollständig grün verifiziert. Teilweise rückläufige Audio-Frequenzdrift per optionaler begrenzter Nachführung nach Center-/Timing-Akquisition korrigiert; 48 Drift-, 6 Grenz- und 3 Aussetzer-Fixtures, sechs weitere 252/252 Text-Suffixoktette; alle fünf lokalen MFSK-Hosttests und Sanitizer grün. [Details](MFSK_RX_ROADMAP.md). Noch kein Menü/Flash; unabhängige Referenzmodem-Fixture, Symboltaktnachführung, FEC-/Modusqualität, ESP32-Ressourcenmessung offen.

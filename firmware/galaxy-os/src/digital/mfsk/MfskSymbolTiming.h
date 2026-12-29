@@ -1,5 +1,6 @@
 #pragma once
 #include "MfskToneBank.h"
+#include "MfskFrequencyTracker.h"
 
 namespace mfsk {
 // Coarse acquisition at a configured center and nominal sample rate.
@@ -7,13 +8,24 @@ namespace mfsk {
 enum class TimingEvent : uint8_t { None, Acquired, Symbol, Erasure, Lost };
 class SymbolTiming {
 public:
-    bool configure(Mode mode, float centerHz, uint32_t rate) {
+    bool configure(Mode mode, float centerHz, uint32_t rate, bool trackFrequency=false) {
+        mode_=mode;rate_=rate;anchor_=centerHz;
+        tracking_=trackFrequency;
         n_=bank_.configure(mode,centerHz,rate)?bank_.symbolSamples():0;
+        if(tracking_&&!tracker_.configure(mode,centerHz,rate)) n_=0;
         hop_=n_/kPhases;
         reset();
+        needsCenter_=false;
         return n_!=0;
     }
     void reset() {
+        // A tracked stream cannot safely reuse its old center after a
+        // transport gap/loss. Require a fresh configure from the caller.
+        needsCenter_=tracking_;
+        if(tracking_&&n_) {
+            tracker_.reset();
+            bank_.configure(mode_,anchor_,rate_);
+        }
         write_=filled_=until_=0;
         phase_=epochs_=0;
         selected_=kPhases;
@@ -22,11 +34,14 @@ public:
         for(auto& c:candidates_) c=Candidate{};
     }
     bool acquired() const { return selected_<kPhases; }
+    float centerHz() const { return n_?(tracking_?tracker_.centerHz():anchor_):0.0f; }
     // A caller must reset the downstream FEC/parser on Acquired, Lost or
     // discontinuity. Feed every sample in order, or call reset on a gap.
+    // With tracking enabled, loss/reset additionally requires a fresh center
+    // search and configure before samples are accepted again.
     // Output metrics are assigned only for Symbol/Erasure.
     TimingEvent push(int16_t sample, SymbolMetrics& output) {
-        if(!n_) return TimingEvent::None;
+        if(!n_||needsCenter_) return TimingEvent::None;
         ring_[write_]=ring_[write_+n_]=sample;
         if(++write_==n_) write_=0;
         if(filled_<n_) {
@@ -40,10 +55,13 @@ public:
         if(acquired()) {
             if(phase!=selected_) return TimingEvent::None;
             auto m=bank_.analyse(ring_+write_,n_);
-            if(!usable(m)) {
+            if(!usable(m)||(tracking_&&!tracker_.update(ring_+write_,n_,m))) {
                 if(++bad_>=6) { reset(); return TimingEvent::Lost; }
                 output=SymbolMetrics{};
                 return TimingEvent::Erasure;
+            }
+            if(tracking_&&!bank_.configure(mode_,tracker_.centerHz(),rate_)) {
+                reset();return TimingEvent::Lost;
             }
             bad_=0;
             if(m.bestTone==last_) {
@@ -99,6 +117,11 @@ private:
         return n;
     }
     ToneBank bank_;
+    FrequencyTracker tracker_;
+    Mode mode_=Mode::Mfsk16;
+    uint32_t rate_=0;
+    float anchor_=0;
+    bool tracking_=false,needsCenter_=false;
     // Duplicated circular storage gives a contiguous last N samples without
     // copying windows; bounded to the longest supported 6-kHz symbol.
     int16_t ring_[2*384]{};
