@@ -2,6 +2,7 @@
 #include "../src/digital/mfsk/MfskQualityGate.h"
 #include "../src/digital/mfsk/MfskTextSession.h"
 #include "../src/digital/mfsk/MfskPcmQueue.h"
+#include "../src/digital/mfsk/MfskRxRuntime.h"
 #include "../src/digital/mfsk/MfskToneBank.h"
 #include "../src/digital/mfsk/MfskVaricode.h"
 #include "../src/digital/mfsk/MfskSymbolTiming.h"
@@ -779,9 +780,115 @@ static void checkQueuedSession(Mode mode) {
   assert(!processOnePcmBlock(queue,continuity,queued));
 }
 
+static void checkRxGateAndAssembly() {
+  EpochGate gate;assert(gate.closedAndIdle()&&!gate.tryEnter(0));
+  assert(gate.open(1)&&gate.tryEnter(1)&&!gate.tryEnter(1));
+  assert(!gate.tryEnter(2));gate.close();
+  assert(!gate.closedAndIdle()&&!gate.open(2)&&!gate.tryEnter(1));
+  gate.leave();assert(gate.closedAndIdle()&&gate.open(2));
+  assert(!gate.tryEnter(1)&&gate.tryEnter(2));gate.leave();gate.close();
+  assert(gate.closedAndIdle()&&!gate.open(0)&&!gate.open(UINT32_MAX));
+
+  PcmQueue q;PcmAssembler a;PcmBlock b;
+  assert(!a.configureQuiescent(126)&&a.configureQuiescent(20));
+  uint64_t seq=0;int64_t t=0;
+  auto sample=[&](int16_t x,bool gap=false) {
+    auto r=a.push(q,x,seq,t,gap);++seq;t+=250;return r;
+  };
+  for(int i=0;i<24;++i)assert(sample(int16_t(i))==(i<23?InputResult::Buffered:InputResult::Queued));
+  assert(q.tryPop(b)&&!b.gapBefore&&b.startUs==0);
+  for(unsigned i=0;i<24;++i)assert(b.samples[i]==int16_t(i));
+  // Discard a partial prefix at a missing sample or timing jump.
+  for(int i=0;i<7;++i)assert(sample(-1)==InputResult::Buffered);
+  ++seq;t+=250;
+  for(int i=0;i<24;++i)assert(sample(int16_t(i+100))==(i<23?InputResult::Buffered:InputResult::Queued));
+  assert(q.tryPop(b)&&b.gapBefore);
+  for(unsigned i=0;i<24;++i)assert(b.samples[i]==int16_t(i+100));
+  for(int i=0;i<4;++i)assert(sample(-2)==InputResult::Buffered);
+  t+=21; // outside tolerance even with contiguous sequence
+  for(int i=0;i<24;++i)assert(sample(int16_t(i+200))==(i<23?InputResult::Buffered:InputResult::Queued));
+  assert(q.tryPop(b)&&b.gapBefore);
+  for(unsigned i=0;i<24;++i)assert(b.samples[i]==int16_t(i+200));
+  // Negative, duplicates, backwards observations are discarded, not used
+  // as the anchor of a new segment. Explicit source gap permits rebase.
+  assert(a.push(q,666,seq,t-250)==InputResult::Invalid);
+  assert(a.push(q,666,seq-1,t)==InputResult::Invalid);
+  assert(a.push(q,666,seq-2,t)==InputResult::Invalid);
+  assert(a.push(q,666,seq,-1)==InputResult::Invalid);
+  seq=0;t=0;
+  for(int i=0;i<24;++i)assert(sample(int16_t(i+300),i==0)==(i<23?InputResult::Buffered:InputResult::Queued));
+  assert(q.tryPop(b)&&b.gapBefore&&b.startUs==0);
+  for(unsigned i=0;i<24;++i)assert(b.samples[i]==int16_t(i+300));
+  // Natural uint64 index rollover is continuous, no signed-overflow path.
+  assert(a.configureQuiescent(0));seq=UINT64_MAX-8;t=10000;
+  for(int i=0;i<24;++i)assert(sample(int16_t(i))==(i<23?InputResult::Buffered:InputResult::Queued));
+  assert(q.tryPop(b)&&!b.gapBefore);
+  // Fill queue then drop one full block, retain subsequent gap marker.
+  for(unsigned k=0;k<17;++k)
+    for(unsigned i=0;i<24;++i)assert(sample(int16_t(k))==(i<23?InputResult::Buffered:k<16?InputResult::Queued:InputResult::Dropped));
+  assert(q.tryPop(b)&&!b.gapBefore);
+  for(unsigned i=0;i<24;++i)assert(sample(99)==(i<23?InputResult::Buffered:InputResult::Queued));
+  for(unsigned k=1;k<16;++k){assert(q.tryPop(b)&&!b.gapBefore);assert(b.samples[23]==int16_t(k));}
+  assert(q.tryPop(b)&&b.gapBefore&&b.samples[23]==99&&!q.tryPop(b));
+}
+
+static void checkRxRuntime(Mode mode) {
+  RxRuntime rx;RxSnapshot snap;TextSession direct;
+  assert(!rx.start(Mode::Mfsk64,1500,20,1000));
+  assert(!rx.start(mode,1500,126,1000));
+  assert(!rx.start(mode,1500,20,3001));
+  assert(!rx.start(mode,NAN,20,1000));
+  const auto epoch=rx.start(mode,1500,20,1000);
+  assert(epoch&&!rx.start(mode,1500,20,1000)&&!rx.finishStop(epoch));
+  assert(rx.snapshot(epoch,snap)&&snap.epoch==epoch&&!snap.hasBlock&&!snap.text[0]);
+  assert(direct.configure(mode,1500,4000));
+  uint64_t seq=0;int64_t stamp=0;double phase=.45;
+  int16_t block[24];unsigned n=0,blocks=0;
+  for(const char* trace=mfsk_reference::kToneTrace16And32;*trace;++trace) {
+    const unsigned tone=*trace<='9'?*trace-'0':*trace-'a'+10;
+    const double f=toneFrequency(mode,1500,tone);
+    for(unsigned j=0;j<samplesPerSymbol(mode,4000);++j) {
+      phase+=6.283185307179586*f/4000;if(phase>=6.283185307179586)phase-=6.283185307179586;
+      const auto x=int16_t(std::lround(11000*std::cos(phase)));
+      block[n++]=x;
+      auto r=rx.submit(epoch,x,seq++,stamp);stamp+=250;
+      assert(r==(n==24?InputResult::Queued:InputResult::Buffered));
+      if(n==24) {
+        for(auto v:block)direct.push(v);
+        n=0;
+        if(++blocks%11==0)while(rx.processOne(epoch)){}
+      }
+    }
+  }
+  while(rx.processOne(epoch)){}
+  assert(rx.snapshot(epoch,snap)&&snap.hasBlock&&snap.acquisitions>0);
+  assert(std::string(snap.text)==direct.output().text());
+  assert(std::string(snap.text).find(mfsk_reference::kExpectedTail)!=std::string::npos);
+  const auto before=snap.losses;
+  // Real missing index within a partly filled input block resets the
+  // entire downstream session when the next valid full block arrives.
+  ++seq;stamp+=250;
+  for(unsigned i=0;i<24;++i){auto r=rx.submit(epoch,0,seq++,stamp);stamp+=250;assert(r==(i<23?InputResult::Buffered:InputResult::Queued));}
+  assert(rx.processOne(epoch)&&rx.snapshot(epoch,snap));
+  assert(snap.losses>before&&snap.state==TextState::CenterSearch);
+  assert(!rx.requestStop(epoch+1)&&rx.requestStop(epoch));
+  assert(rx.submit(epoch,0,seq,stamp)==InputResult::Inactive);
+  assert(!rx.processOne(epoch)&&!rx.snapshot(epoch,snap));
+  assert(!rx.start(mode,1500,20,1000)&&rx.finishStop(epoch));
+  auto next=rx.start(mode,1500,20,1000);
+  assert(next!=0&&next!=epoch);
+  assert(rx.submit(epoch,0,0,0)==InputResult::Inactive&&!rx.processOne(epoch));
+  assert(!rx.snapshot(epoch,snap)&&!rx.requestStop(epoch)&&!rx.finishStop(epoch));
+  assert(rx.snapshot(next,snap)&&snap.epoch==next&&!snap.hasBlock&&!snap.text[0]);
+  for(char x:snap.text)assert(x==0);
+  assert(!rx.processOne(next)&&rx.requestStop(next)&&rx.finishStop(next));
+}
+
 int main() {
   assert(quantizeSoft(1.0f)==127&&quantizeSoft(-1.0f)==-127);
   assert(quantizeSoft(0.0f)==0&&quantizeSoft(std::numeric_limits<float>::quiet_NaN())==0);
+  checkRxGateAndAssembly(); checkRxRuntime(Mode::Mfsk16); checkRxRuntime(Mode::Mfsk32);
+  std::printf("MFSK RX runtime: epoch/stop/restart, explicit sample-gap assembler, 2 exact queued reference texts\n");
   checkPcmQueue(); checkQueuedSession(Mode::Mfsk16); checkQueuedSession(Mode::Mfsk32);
   checkDelay(); checkFec(); checkVaricode(); checkQualityWindows(); {const auto saved=rng;checkTextOutput();rng=saved;}
   for(bool fades:{false,true}) {
