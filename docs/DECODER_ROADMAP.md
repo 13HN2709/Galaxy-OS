@@ -264,3 +264,5 @@ Basis ea69826280e02c60d0542cfd8d1519978115127a; Repo/Dev-Branch und aktuelle Blo
 - [x] Nutzer bestätigte am 29.12. 00:41 MEZ echten FT4-/FT8-Empfang; JS8/WSPR noch kein empfangener Text, WSPR 40 m mehrere vollständige Slots mit Lückenzähler und 0 Abbrüchen. CW einzelne E im Rauschen, kein sicherer CW-Klartext. Kein daraus abgeleiteter Decoderdefekt.
 
 - [x] MFSK Paket 2: #248 bestätigt; separater Zeit-Deinterleaver und K=7-FEC-Bitstrom. Sechs phasenkontinuierliche 1024-Bit-Audiovektoren (alle drei Modi, jeweils ohne und mit Erasure-Burst) und 4049 FEC-Bits grün. Keine vollständige Nachricht/Lock und kein produktiver Decoder. Details: [MFSK RX](MFSK_RX_ROADMAP.md).
+
+- [x] MFSK Paket 3: #249 bestätigt; Varicode mit allen 256 Protokoll-Zuordnungen und 108 unzugewiesenen Wörtern geprüft. Sechs vollständige synthetische Audio→Text-Fixtures mit 402/402 korrekten Oktetten (exakt vorgegebenes Timing), vier Byte Parserzustand auf dem PC. Lokale Tests inklusive ASan/UBSan grün; [Fahrplan](MFSK_RX_ROADMAP.md). Noch kein produktiver Decoder oder Flash nötig. CI, Symbol-/Frequenzakquisition und echte Referenzsignale offen.
