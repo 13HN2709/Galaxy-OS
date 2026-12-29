@@ -19,7 +19,9 @@ int main() {
             const auto e=epoch.load(std::memory_order_acquire);
             if(!e){std::this_thread::yield();continue;}
             if(e!=previous){index=0;previous=e;}
-            auto r=rx.submit(e,0,index,int64_t(index)*250);
+            const unsigned missing=(e%2==0&&index&&index%37==0)?8:0;
+            index+=missing;
+            auto r=rx.submit(e,0,index,int64_t(index)*250,false,missing);
             ++index;
             if(r==InputResult::Inactive)++stale;
             else {assert(r!=InputResult::Invalid);++submitted;}
@@ -33,7 +35,7 @@ int main() {
             if(!e){std::this_thread::yield();continue;}
             rx.processOne(e);
             if(rx.snapshot(e,snap)){
-                assert(snap.epoch==e&&!snap.text[0]);++snapshots;
+                assert(snap.epoch==e&&!snap.text[0]&&!snap.observedSymbols);++snapshots;
             }
             std::this_thread::yield();
         }
@@ -41,7 +43,7 @@ int main() {
     auto deadline=[](){return std::chrono::steady_clock::now()+std::chrono::seconds(5);};
     RxRuntime::Epoch prior=0;
     for(unsigned cycle=0;cycle<128;++cycle) {
-        const auto e=rx.start(cycle%2?Mode::Mfsk16:Mode::Mfsk32,1500,20,1000);
+        const auto e=rx.start(cycle%2?Mode::Mfsk16:Mode::Mfsk32,1500,20,1000,cycle%2!=0);
         assert(e>prior);
         RxSnapshot clean;
         // Worker and producer still know the previous epoch, which is

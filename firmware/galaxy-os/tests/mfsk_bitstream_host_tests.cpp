@@ -884,6 +884,126 @@ static void checkRxRuntime(Mode mode) {
   assert(!rx.processOne(next)&&rx.requestStop(next)&&rx.finishStop(next));
 }
 
+static void checkQualifiedGridTransport() {
+  PcmQueue q;PcmAssembler assembler;PcmBlock b;
+  assert(assembler.configureQuiescent(20,true));
+  uint64_t seq=UINT64_MAX-30;int64_t time=1000;
+  auto push=[&](unsigned missing=0,unsigned declared=0,int jitter=0,bool rebase=false) {
+    seq+=missing;time+=250*missing+jitter;
+    auto r=assembler.push(q,123,seq++,time,rebase,declared);
+    time+=250;return r;
+  };
+  auto fill=[&](unsigned k){for(unsigned i=0;i<k;++i)push();};
+  fill(23);assert(push(8,8)==InputResult::Queued);
+  assert(q.tryPop(b)&&b.gridKnown&&!b.gapBefore&&b.missingBefore[23]==8);
+  assert(b.lastSequence-b.firstSequence==31&&b.endUs-b.startUs==31*250);
+  PcmContinuity clock(1000,20);assert(!clock.observe(b));
+  const uint64_t previous=b.lastSequence;const int64_t end=b.endUs;
+  // Known gap immediately across a queue boundary (including index wrap).
+  assert(push(4,4,10)==InputResult::Buffered);fill(23);
+  assert(q.tryPop(b)&&b.missingBefore[0]==4&&!b.gapBefore);
+  assert(b.firstSequence-previous==5&&b.startUs-end==1260);
+  assert(!clock.observe(b));
+  // Timestamp/index/declaration mismatch, oversized and unknown gaps:
+  // discard the partial block and mark exactly the next accepted block.
+  for(unsigned kind=0;kind<6;++kind) {
+    fill(5);
+    if(kind==0)push(1,0); // unknown even though index/time agree
+    if(kind==1)push(4,3);
+    if(kind==2)push(8,8,21);
+    if(kind==3)push(9,9);
+    if(kind==4)push(0,1);
+    if(kind==5)push(0,0,0,true);
+    fill(23);
+    assert(q.tryPop(b)&&b.gapBefore&&b.missingBefore[0]==0&&clock.observe(b));
+  }
+  // Queue overflow remains a hard gap; never convert a dropped block
+  // into a short loss even when the subsequent source gap is qualified.
+  for(unsigned i=0;i<17;++i)fill(24);
+  for(unsigned i=0;i<16;++i){assert(q.tryPop(b));assert(!clock.observe(b));}
+  assert(!q.tryPop(b));push(1,1);fill(23);
+  assert(q.tryPop(b)&&b.gapBefore&&b.missingBefore[0]==1&&clock.observe(b));
+  // Malformed externally assembled metadata must not become evidence.
+  b.missingBefore[1]=9;assert(!q.tryPushGrid(b));
+  b.missingBefore[1]=0;b.gapBefore=false;
+  assert(q.tryPushGrid(b)&&q.tryPop(b)&&b.gapBefore);
+  b.lastSequence++;assert(!q.tryPushGrid(b));
+  b.lastSequence--;b.endUs=b.startUs;assert(!q.tryPushGrid(b));
+  b.endUs=b.startUs+5750+461;assert(!q.tryPushGrid(b,20));
+  b.endUs=b.startUs+5750;assert(!q.tryPushGrid(b,126));
+  // Independent consumer verification catches false contiguous claim.
+  clock.reset();b.gapBefore=false;b.endUs=b.startUs+5750;b.missingBefore[0]=0;
+  assert(!clock.observe(b));b.firstSequence=b.lastSequence+1;b.lastSequence=b.firstSequence+23;
+  b.startUs=b.endUs+300;b.endUs=b.startUs+5750;
+  assert(clock.observe(b));
+  // Opt-in is mandatory, including a correctly declared/indexed/timed gap.
+  assert(assembler.configureQuiescent(20,false));
+  fill(5);push(8,8);fill(23);
+  assert(q.tryPop(b)&&b.gapBefore&&!b.gridKnown&&!b.missingBefore[0]);
+}
+
+static void checkRuntimeObservedReference(Mode mode,unsigned period,unsigned offset,unsigned hole,
+                                          int ppm,float shift,bool noisy) {
+  RxRuntime rx;RxSnapshot snap;TextSession direct;
+  const auto epoch=rx.start(mode,1500,20,1000,true);
+  assert(epoch&&direct.configure(mode,1500,4000,true));
+  const auto n=samplesPerSymbol(mode,4000);
+  const double ratio=1.+ppm/1.e6,center=(1500.+shift*toneSpacing(mode))/ratio;
+  uint64_t seq=UINT64_MAX-327;int64_t stamp=10000;
+  std::size_t pos=0,previousEnd=0;double phase=.45;uint32_t noise=0x5ca1ab1e;
+  unsigned pending=0,num=0,blocks=0;
+  int16_t observed[24]{};unsigned missing[24]{};
+  const char* trace=mfsk_reference::kToneTrace16And32;
+  for(unsigned sym=0;trace[sym];++sym) {
+    const unsigned tone=trace[sym]<='9'?trace[sym]-'0':trace[sym]-'a'+10;
+    const auto end=std::size_t(std::lround((sym+1)*n*ratio)),length=end-previousEnd;previousEnd=end;
+    for(std::size_t j=0;j<length;++j,++pos,++seq,stamp+=250) {
+      phase+=6.283185307179586*(center+(double(tone)-7.5)*toneSpacing(mode)/ratio)/4000;
+      if(phase>=6.283185307179586)phase-=6.283185307179586;
+      noise^=noise<<13;noise^=noise>>17;noise^=noise<<5;
+      if((pos+offset)%period<hole){++pending;continue;}
+      const int16_t x=int16_t(std::lround(11000*std::cos(phase)+(noisy?int(noise%1201)-600:0)));
+      const auto result=rx.submit(epoch,x,seq,stamp,false,pending);
+      observed[num]=x;missing[num++]=pending;pending=0;
+      assert(result==(num==24?InputResult::Queued:InputResult::Buffered));
+      if(num==24) {
+        for(unsigned i=0;i<24;++i){direct.missingSamples(missing[i]);direct.push(observed[i]);}
+        num=0;if(++blocks%11==0)while(rx.processOne(epoch)){}
+      }
+    }
+  }
+  while(rx.processOne(epoch)){}
+  assert(rx.snapshot(epoch,snap)&&snap.hasBlock);
+  assert(snap.acquisitions==1&&snap.losses==0&&snap.observedSymbols>0);
+  assert(snap.observedSymbols==direct.observedSymbols());
+  assert(std::string(snap.text)==direct.output().text());
+  assert(std::string(snap.text).find(mfsk_reference::kExpectedTail)!=std::string::npos);
+  // Long unknown gap after a successful reception must force a reset.
+  seq+=9;stamp+=2250;
+  for(unsigned i=0;i<24;++i)rx.submit(epoch,0,seq++,stamp+250*i,false,i?0:9);
+  while(rx.processOne(epoch)){}
+  assert(rx.snapshot(epoch,snap)&&snap.losses==1&&snap.state==TextState::CenterSearch);
+  assert(rx.requestStop(epoch)&&rx.finishStop(epoch));
+  const auto next=rx.start(mode,1500,20,1000,true);
+  assert(next&&next!=epoch&&rx.submit(epoch,0,seq,stamp,false,1)==InputResult::Inactive);
+  assert(rx.snapshot(next,snap)&&!snap.hasBlock&&!snap.observedSymbols&&!snap.text[0]);
+  assert(rx.requestStop(next)&&rx.finishStop(next));
+}
+
+static void checkRuntimeObservedStreams() {
+  unsigned count=0;
+  checkQualifiedGridTransport();
+  for(auto mode:{Mode::Mfsk16,Mode::Mfsk32}) {
+    for(unsigned period:{2000u,4000u,8192u})for(unsigned off:{37u,119u})
+      for(unsigned hole:{1u,4u,8u}){checkRuntimeObservedReference(mode,period,off,hole,0,0,false);++count;}
+    for(int ppm:{-4000,4000})for(float shift:{-1.37f,1.63f}) {
+      checkRuntimeObservedReference(mode,2000,37,8,ppm,shift,true);++count;
+    }
+  }
+  std::printf("MFSK qualified real-position transport: %u exact queued reference texts; runtime=%zu B queue=%zu B block=%zu B snapshot=%zu B\n",
+              count,sizeof(RxRuntime),sizeof(PcmQueue),sizeof(PcmBlock),sizeof(RxSnapshot));
+}
+
 // A known missing grid position is not zero-valued ADC evidence. Use the
 // independent measured Fldigi tone traces and retain the original time grid.
 static void checkBoundedSampleGaps() {
@@ -1139,6 +1259,7 @@ int main() {
   assert(quantizeSoft(0.0f)==0&&quantizeSoft(std::numeric_limits<float>::quiet_NaN())==0);
   checkBoundedSampleGaps();checkObservedFits();checkObservedStreams();
   checkRxGateAndAssembly(); checkRxRuntime(Mode::Mfsk16); checkRxRuntime(Mode::Mfsk32);
+  checkRuntimeObservedStreams();
   std::printf("MFSK RX runtime: epoch/stop/restart, explicit sample-gap assembler, 2 exact queued reference texts\n");
   checkPcmQueue(); checkQueuedSession(Mode::Mfsk16); checkQueuedSession(Mode::Mfsk32);
   checkDelay(); checkFec(); checkVaricode(); checkQualityWindows(); {const auto saved=rng;checkTextOutput();rng=saved;}

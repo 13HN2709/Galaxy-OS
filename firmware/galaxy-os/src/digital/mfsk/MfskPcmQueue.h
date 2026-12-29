@@ -10,6 +10,13 @@ struct PcmBlock {
     int16_t samples[kSamples]{};
     int64_t startUs=0; // source's observed timestamp, not a sample-clock proof
     bool gapBefore=false;
+    // Optional real source-grid metadata. Each sample remains an actual
+    // observation. A missing count belongs immediately BEFORE that sample.
+    // startUs/endUs and first/lastSequence refer only to actual observations.
+    bool gridKnown=false;
+    uint8_t missingBefore[kSamples]{};
+    uint64_t firstSequence=0,lastSequence=0;
+    int64_t endUs=0;
 };
 
 class PcmQueue {
@@ -21,19 +28,33 @@ public:
     // unread samples. Copies borrowed capture buffer before returning.
     bool tryPush(const int16_t* samples,std::size_t count,int64_t startUs,
                  bool sourceGap=false) {
-        const auto w=write_.load(std::memory_order_relaxed);
-        if(!samples||count!=PcmBlock::kSamples||
-           uint32_t(w-read_.load(std::memory_order_acquire))>=kCapacity) {
-            gapPending_=true;
-            return false;
+        if(!samples||count!=PcmBlock::kSamples){gapPending_=true;return false;}
+        PcmBlock block;
+        std::memcpy(block.samples,samples,sizeof(block.samples));
+        block.startUs=startUs;block.gapBefore=sourceGap;
+        return tryPushBlock(block);
+    }
+    // Producer-only, copies actual observations and qualified grid metadata.
+    // A malformed or dropped block is always an UNKNOWN discontinuity.
+    bool tryPushGrid(const PcmBlock& block,uint32_t sampleToleranceUs=125) {
+        if(sampleToleranceUs>125||!block.gridKnown||block.startUs<0||block.endUs<=block.startUs) {
+            gapPending_=true;return false;
         }
-        auto& dst=blocks_[w&(kCapacity-1)];
-        std::memcpy(dst.samples,samples,sizeof(dst.samples));
-        dst.startUs=startUs;
-        dst.gapBefore=sourceGap||gapPending_;
-        gapPending_=false;
-        write_.store(w+1,std::memory_order_release);
-        return true;
+        uint64_t advance=PcmBlock::kSamples-1;
+        for(std::size_t i=0;i<PcmBlock::kSamples;++i) {
+            if(block.missingBefore[i]>8){gapPending_=true;return false;}
+            if(i)advance+=block.missingBefore[i];
+        }
+        // An aggregate check is only an additional sanity bound: individual
+        // timestamp/index qualification belongs to the source assembler.
+        const uint64_t dt=uint64_t(block.endUs)-uint64_t(block.startUs);
+        const uint64_t expected=advance*250u;
+        const uint64_t error=dt>expected?dt-expected:expected-dt;
+        if(block.lastSequence-block.firstSequence!=advance||
+           error>uint64_t(sampleToleranceUs)*(PcmBlock::kSamples-1)) {
+            gapPending_=true;return false;
+        }
+        return tryPushBlock(block);
     }
     // Consumer only. Return an independent copy; producer may reuse slot
     // immediately after read-index publication, not before.
@@ -52,6 +73,17 @@ public:
         gapPending_=false;
     }
 private:
+    bool tryPushBlock(const PcmBlock& block) {
+        const auto w=write_.load(std::memory_order_relaxed);
+        if(uint32_t(w-read_.load(std::memory_order_acquire))>=kCapacity) {
+            gapPending_=true;return false;
+        }
+        auto& dst=blocks_[w&(kCapacity-1)];
+        dst=block;dst.gapBefore=block.gapBefore||gapPending_;
+        gapPending_=false;
+        write_.store(w+1,std::memory_order_release);
+        return true;
+    }
     PcmBlock blocks_[kCapacity]{};
     std::atomic<uint32_t> write_{0},read_{0};
     bool gapPending_=false; // producer-owned
@@ -63,28 +95,54 @@ private:
 class PcmContinuity {
 public:
     static constexpr uint64_t kBlockUs=6000; // 24 samples at 4000 Hz
-    explicit PcmContinuity(uint32_t toleranceUs): toleranceUs_(toleranceUs) {}
+    explicit PcmContinuity(uint32_t toleranceUs,uint32_t sampleToleranceUs=0):
+        toleranceUs_(toleranceUs),sampleToleranceUs_(sampleToleranceUs) {}
     void reset() { seen_=false; }
     bool observe(const PcmBlock& block) {
-        bool gap=block.gapBefore;
+        bool gap=block.gapBefore||(!seen_&&block.gridKnown&&block.missingBefore[0]);
         if(seen_) {
-            if(block.startUs<=previous_)gap=true;
+            if(previousGrid_!=block.gridKnown)gap=true;
+            else if(block.gridKnown) {
+                const uint64_t advance=1u+block.missingBefore[0];
+                if(block.firstSequence-previousSequence_!=advance||
+                   block.startUs<=previousEnd_)gap=true;
+                else {
+                    const uint64_t dt=uint64_t(block.startUs)-uint64_t(previousEnd_);
+                    const uint64_t expected=advance*250u;
+                    const uint64_t error=dt>expected?dt-expected:expected-dt;
+                    if(error>sampleToleranceUs_)gap=true;
+                }
+            } else if(block.startUs<=previous_)gap=true;
             else {
-                // Unsigned subtraction after signed-order check avoids
-                // overflowing even on pathological wall-clock steps.
                 const uint64_t delta=uint64_t(block.startUs)-uint64_t(previous_);
                 const uint64_t error=delta>kBlockUs?delta-kBlockUs:kBlockUs-delta;
                 if(error>toleranceUs_)gap=true;
             }
         }
-        previous_=block.startUs;seen_=true;
+        previous_=block.startUs;previousEnd_=block.endUs;
+        previousSequence_=block.lastSequence;previousGrid_=block.gridKnown;seen_=true;
         return gap;
     }
 private:
-    uint32_t toleranceUs_;
-    int64_t previous_=0;
-    bool seen_=false;
+    uint32_t toleranceUs_,sampleToleranceUs_;
+    int64_t previous_=0,previousEnd_=0;
+    uint64_t previousSequence_=0;
+    bool seen_=false,previousGrid_=false;
 };
+
+// A discontinuity must never be downgraded into known missing positions.
+// In particular, discard the first gap count after a lost block/rebase;
+// internal counts still describe their original observed neighbors.
+inline void feedPcmBlock(const PcmBlock& block,PcmContinuity& continuity,
+                         TextSession& session) {
+    const bool reset=continuity.observe(block);
+    if(reset)session.gap();
+    for(std::size_t i=0;i<PcmBlock::kSamples;++i) {
+        if(block.gridKnown&&block.missingBefore[i]&&(i||!reset))
+            session.missingSamples(block.missingBefore[i]);
+        session.push(block.samples[i]);
+    }
+}
 
 // Consumer only. At most one block per call, no sleeping/looping on empty.
 // Scheduler, exclusive ownership, capture rate and shutdown are external
@@ -93,8 +151,7 @@ inline bool processOnePcmBlock(PcmQueue& queue,PcmContinuity& continuity,
                                TextSession& session) {
     PcmBlock block;
     if(!queue.tryPop(block))return false;
-    if(continuity.observe(block))session.gap();
-    for(const auto sample:block.samples)session.push(sample);
+    feedPcmBlock(block,continuity,session);
     return true;
 }
 }
