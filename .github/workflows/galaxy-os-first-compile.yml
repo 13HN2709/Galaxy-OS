@@ -89,6 +89,11 @@ jobs:
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic firmware/galaxy-os/tests/psk31_host_tests.cpp -o "$RUNNER_TEMP/psk31-host"
           "$RUNNER_TEMP/psk31-host"
 
+      - name: Verify isolated MFSK16/32/64 symbol metrics (host only)
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic firmware/galaxy-os/tests/mfsk_tone_host_tests.cpp -o "$RUNNER_TEMP/mfsk-tone-host"
+          "$RUNNER_TEMP/mfsk-tone-host"
+
       - name: Verify JS8 NORMAL raw RX against pinned official WAV (host only)
         run: bash firmware/galaxy-os/tests/run_js8_host_tests.sh
 
