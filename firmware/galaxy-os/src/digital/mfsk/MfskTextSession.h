@@ -121,10 +121,12 @@ private:
 enum class TextState : uint8_t { Idle, CenterSearch, SymbolSearch, Quality, Receiving, PicturePaused };
 class TextSession {
 public:
-    // A single caller provides ordered PCM at the declared rate. Reset on
-    // any discontinuity; do not pad missing hardware samples as real data.
+    // A single caller provides ordered PCM at the declared rate. Unknown
+    // gaps always reset; only bounded, explicitly counted missing grid
+    // positions may advance time without supplying evidence.
+    static constexpr unsigned kMaxMissingRun=8;
     bool configure(Mode mode,float nominalHz,uint32_t rate) {
-        output_.reset();losses_=acquisitions_=0;
+        output_.reset();losses_=acquisitions_=0;missingRun_=0;
         mode_=mode;rate_=rate;
         state_=TextState::Idle;
         timing_.reset();stream_.reset();parser_.reset();
@@ -142,6 +144,7 @@ public:
     }
     void stop() { clearDownstream();timing_.reset();center_.reset();state_=TextState::Idle; }
     void gap() {
+        missingRun_=0;
         if(state_==TextState::Idle||state_==TextState::PicturePaused)return;
         ++losses_;searchAgain();
     }
@@ -149,11 +152,25 @@ public:
         if(state_!=TextState::PicturePaused)return false;
         output_.resume();searchAgain();return true;
     }
-    void push(int16_t sample) {
+    void push(int16_t sample) { missingRun_=0;advance(sample,true); }
+    // Count must come from the source's known nominal grid, not a guess
+    // from a block timestamp. Bound both CPU work and contiguous loss;
+    // split calls cannot bypass the limit. Unknown gaps use gap().
+    void missingSamples(unsigned count) {
+        if(!count||state_==TextState::Idle||state_==TextState::PicturePaused)return;
+        if(missingRun_>kMaxMissingRun)return; // already reset for this loss
+        if(count>kMaxMissingRun-missingRun_) {
+            gap();missingRun_=kMaxMissingRun+1;return;
+        }
+        missingRun_+=count;
+        for(unsigned i=0;i<count;++i)advance(0,false);
+    }
+private:
+    void advance(int16_t sample,bool valid) {
         if(state_==TextState::Idle||state_==TextState::PicturePaused)return;
         if(state_==TextState::CenterSearch) {
             float hz=0;
-            if(center_.push(sample,hz)) {
+            if(valid?center_.push(sample,hz):center_.pushMissing(hz)) {
                 if(timing_.configure(mode_,hz,rate_,true,true)) {
                     attemptSamples_=0;state_=TextState::SymbolSearch;
                 } else center_.reset();
@@ -166,7 +183,7 @@ public:
            (state_==TextState::Quality&&++attemptSamples_>240*symbolSamples_)) {
             ++losses_;searchAgain();return;
         }
-        const auto event=timing_.push(sample,metrics_);
+        const auto event=valid?timing_.push(sample,metrics_):timing_.pushMissing(metrics_);
         if(event==TimingEvent::None)return;
         if(event==TimingEvent::Acquired) {
             ++acquisitions_;clearDownstream();attemptSamples_=0;state_=TextState::Quality;return;
@@ -190,7 +207,6 @@ public:
             }
         }
     }
-private:
     void clearDownstream() { stream_.reset();parser_.reset();output_.boundary(); }
     void searchAgain() {
         clearDownstream();timing_.reset();center_.reset();
@@ -206,6 +222,7 @@ private:
     Mode mode_=Mode::Mfsk16;
     uint32_t rate_=0,losses_=0,acquisitions_=0;
     std::size_t symbolSamples_=0,attemptSamples_=0;
+    unsigned missingRun_=0;
     TextState state_=TextState::Idle;
 };
 }

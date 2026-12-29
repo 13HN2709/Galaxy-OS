@@ -5,7 +5,8 @@ namespace mfsk {
 // Coarse acquisition for a caller-selected MFSK mode. Searches the AUDIO
 // center, not RF frequency. No automatic mode detection or text validity.
 // A successful estimate requires evidence for both ends of a 16-tone lattice.
-// Reset on discontinuities; verify with SymbolTiming and a separate FEC gate.
+// Reset on unknown discontinuities; explicitly counted missing positions
+// carry no evidence. Verify with SymbolTiming and a separate FEC gate.
 class CenterSearch {
 public:
     static constexpr int kBinsPerTone=8, kRadius=3*kBinsPerTone;
@@ -33,7 +34,7 @@ public:
         return true;
     }
     void reset() {
-        filled_=windows_=good_=0;
+        filled_=windows_=good_=clean_=0;
         pending_=false;
         bin_=best_=credit_=lastBins_=0;
         energy_=0.0f;
@@ -45,10 +46,16 @@ public:
     // The result is delayed exactly one hop compared to batch processing.
     // Exposes Goertzel work for regression checks; not a CPU time metric.
     unsigned lastGridBins() const { return unsigned(lastBins_); }
-    bool push(int16_t sample,float& centerHz) {
+    bool push(int16_t sample,float& centerHz) { return advance(sample,true,centerHz); }
+    // A known missing grid position advances time but supplies no evidence.
+    bool pushMissing(float& centerHz) { return advance(0,false,centerHz); }
+private:
+    bool advance(int16_t sample,bool valid,float& centerHz) {
         lastBins_=0;
         if(!n_) return false;
-        samples_[filled_++]=sample;
+        if(!valid)clean_=0;
+        else if(clean_<n_)++clean_;
+        samples_[filled_++]=sample; // unobserved placeholder is never analysed
         if(pending_&&energy_>float(n_)) {
             // Distribute exactly kGrid complete bin recurrences over hop_
             // samples. Bresenham-like remainder avoids per-sample division.
@@ -74,12 +81,16 @@ public:
         }
         // The previous frozen window has completed. Only now overwrite
         // weighted_: newly arriving samples never change its evidence.
-        prepare();
+        if(clean_>=n_)prepare();
+        else {
+            // Incomplete window counts toward the acquisition time budget,
+            // but cannot vote or execute any Goertzel recurrences.
+            energy_=0.0f;bin_=best_=credit_=0;pending_=true;
+        }
         for(std::size_t i=0;i<3*n_/4;++i) samples_[i]=samples_[i+hop_];
         filled_=3*n_/4;
         return found;
     }
-private:
     struct Candidate {
         float residual=0.0f, squared=0.0f;
         uint16_t tones=0;
@@ -168,7 +179,7 @@ private:
         return true;
     }
     float nominal_=0.0f,spacing_=0.0f;
-    std::size_t n_=0,filled_=0,hop_=0;
+    std::size_t n_=0,filled_=0,hop_=0,clean_=0;
     float energy_=0.0f;
     int bin_=0,best_=0,credit_=0,lastBins_=0;
     int binsPerSample_=0,binsRemainder_=0;

@@ -884,9 +884,119 @@ static void checkRxRuntime(Mode mode) {
   assert(!rx.processOne(next)&&rx.requestStop(next)&&rx.finishStop(next));
 }
 
+// A known missing grid position is not zero-valued ADC evidence. Use the
+// independent measured Fldigi tone traces and retain the original time grid.
+static void checkBoundedSampleGaps() {
+  unsigned positive=0, dense16=0;
+  for(auto mode:{Mode::Mfsk16,Mode::Mfsk32,Mode::Mfsk64}) {
+    const uint32_t rate=mode==Mode::Mfsk64?6000:4000;
+    const auto n=samplesPerSymbol(mode,rate);
+    const char* trace=mode==Mode::Mfsk64?mfsk_reference::kToneTrace64:mfsk_reference::kToneTrace16And32;
+    for(unsigned period:{2000u,4000u,8192u})
+      for(unsigned offset:{0u,37u,119u})
+        for(unsigned hole:{1u,4u,8u}) {
+          TextSession session;assert(session.configure(mode,1500,rate));
+          std::size_t pos=0;double phase=.45;
+          for(unsigned sym=0;trace[sym];++sym) {
+            unsigned tone=trace[sym]<='9'?trace[sym]-'0':trace[sym]-'a'+10;
+            for(unsigned j=0;j<n;++j,++pos) {
+              phase+=6.283185307179586*toneFrequency(mode,1500,tone)/rate;
+              if(phase>=6.283185307179586)phase-=6.283185307179586;
+              if((pos+offset)%period<hole)session.missingSamples(1);
+              else session.push(int16_t(std::lround(11000*std::cos(phase))));
+            }
+          }
+          // With whole-symbol erasure, every 0.5 s at 4 kHz is too dense
+          // for the original MFSK16 quality gate. Do not loosen that gate
+          // or call the negative result a successful decode.
+          if(mode==Mode::Mfsk16&&period==2000) {
+            assert(session.acquisitions()>0&&session.losses()>0);
+            assert(session.output().size()==0);++dense16;
+          } else {
+            assert(session.acquisitions()==1&&session.losses()==0);
+            assert(std::string(session.output().text()).find(mfsk_reference::kExpectedTail)!=std::string::npos);
+            ++positive;
+          }
+        }
+    // Every possible N-sample window contains at least one absent position:
+    // neither coarse center nor symbol-phase hypothesis can use it.
+    CenterSearch center;SymbolTiming timing;SymbolMetrics metrics;
+    assert(center.configure(mode,1500,rate)&&timing.configure(mode,1500,rate,true,true));
+    float hz=-123;double phase=.3;
+    for(unsigned sym=0;sym<300;++sym) {
+      const auto tone=unsigned(trace[sym]<='9'?trace[sym]-'0':trace[sym]-'a'+10);
+      for(unsigned j=0;j<n;++j) {
+        phase+=6.283185307179586*toneFrequency(mode,1500,tone)/rate;
+        if(phase>=6.283185307179586)phase-=6.283185307179586;
+        int16_t x=int16_t(std::lround(12000*std::cos(phase)));
+        bool found=j==n/2?center.pushMissing(hz):center.push(x,hz);
+        auto event=j==n/2?timing.pushMissing(metrics):timing.push(x,metrics);
+        assert(!found&&hz==-123&&center.lastGridBins()==0&&event==TimingEvent::None);
+      }
+    }
+    assert(!timing.acquired()&&timing.clockObservations()==0);
+    // One missing sample after lock: the window containing it MUST be
+    // erased, rather than producing valid tones or clock evidence.
+    for(unsigned j=0;j<3;++j) {
+      assert(timing.configure(mode,1500,rate,true,true));
+      unsigned lock=0,erased=0,known=0;std::size_t lastMissing=0,lastEvent=0,pos=0;
+      bool injected=false;
+      for(unsigned sym=0;sym<240;++sym) {
+        unsigned tone=trace[sym]<='9'?trace[sym]-'0':trace[sym]-'a'+10;
+        for(unsigned k=0;k<n;++k,++pos) {
+          phase+=6.283185307179586*toneFrequency(mode,1500,tone)/rate;
+          if(phase>=6.283185307179586)phase-=6.283185307179586;
+          const bool missing=lock&&!injected&&pos-lastEvent==n*(j+1)/4;
+          if(missing){lastMissing=pos;injected=true;}
+          const auto e=missing?timing.pushMissing(metrics):timing.push(int16_t(std::lround(12000*std::cos(phase))),metrics);
+          if(e==TimingEvent::Acquired){++lock;lastEvent=pos;}
+          if(e==TimingEvent::Symbol||e==TimingEvent::Erasure) {
+            const bool incomplete=injected&&pos-lastMissing<n;
+            if(incomplete) {
+              assert(e==TimingEvent::Erasure&&!metrics.valid&&timing.clockObservations()==0);
+              for(const auto q:metrics.soft)assert(q==0);
+              ++erased;
+            } else if(e==TimingEvent::Symbol)++known;
+            lastEvent=pos;
+          }
+          assert(e!=TimingEvent::Lost);
+        }
+      }
+      assert(lock==1&&injected&&erased>=1&&known>150);
+    }
+    // Sparse holes must not turn a single carrier, binary FSK or noise
+    // into protocol evidence. Independent deterministic noise generator.
+    for(unsigned kind=0;kind<3;++kind) {
+      TextSession invalid;assert(invalid.configure(mode,1500,rate));
+      uint32_t noise=0x5ca1ab1e;phase=.17;
+      for(std::size_t i=0;i<420*n;++i) {
+        noise^=noise<<13;noise^=noise>>17;noise^=noise<<5;
+        unsigned tone=kind==1?(i/n)%2?3:12:5;
+        phase+=6.283185307179586*toneFrequency(mode,1500,tone)/rate;
+        if(phase>=6.283185307179586)phase-=6.283185307179586;
+        int16_t x=kind==2?int16_t(int(noise%24001)-12000):int16_t(std::lround(12000*std::cos(phase)));
+        if(i%2000<8)invalid.missingSamples(1);else invalid.push(x);
+      }
+      assert(invalid.acquisitions()==0&&invalid.output().size()==0);
+    }
+    TextSession boundary;
+    assert(boundary.configure(mode,1500,rate));
+    boundary.missingSamples(0);
+    boundary.missingSamples(5);boundary.missingSamples(3);
+    assert(boundary.losses()==0);
+    boundary.missingSamples(1);assert(boundary.losses()==1);
+    boundary.missingSamples(std::numeric_limits<unsigned>::max());assert(boundary.losses()==1);
+    boundary.push(0);boundary.missingSamples(std::numeric_limits<unsigned>::max());
+    assert(boundary.losses()==2&&boundary.state()==TextState::CenterSearch);
+    boundary.stop();boundary.missingSamples(8);assert(boundary.state()==TextState::Idle&&boundary.losses()==2);
+  }
+  std::printf("MFSK bounded missing grid: %u exact reference tails, %u dense MFSK16 cases fail closed; incomplete center/timing windows, neutral erasures, 9 unrelated signals and bounded resets verified\n",positive,dense16);
+}
+
 int main() {
   assert(quantizeSoft(1.0f)==127&&quantizeSoft(-1.0f)==-127);
   assert(quantizeSoft(0.0f)==0&&quantizeSoft(std::numeric_limits<float>::quiet_NaN())==0);
+  checkBoundedSampleGaps();
   checkRxGateAndAssembly(); checkRxRuntime(Mode::Mfsk16); checkRxRuntime(Mode::Mfsk32);
   std::printf("MFSK RX runtime: epoch/stop/restart, explicit sample-gap assembler, 2 exact queued reference texts\n");
   checkPcmQueue(); checkQueuedSession(Mode::Mfsk16); checkQueuedSession(Mode::Mfsk32);

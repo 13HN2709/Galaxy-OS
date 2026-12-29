@@ -28,7 +28,7 @@ public:
             tracker_.reset();
             bank_.configure(mode_,anchor_,rate_);
         }
-        write_=filled_=until_=0;
+        write_=filled_=until_=clean_=0;
         phase_=epochs_=0;
         selected_=kPhases;
         bad_=same_=0;
@@ -40,13 +40,21 @@ public:
     unsigned clockObservations() const { return clock_.observations(); }
     float centerHz() const { return n_?(tracking_?tracker_.centerHz():anchor_):0.0f; }
     // A caller must reset the downstream FEC/parser on Acquired, Lost or
-    // discontinuity. Feed every sample in order, or call reset on a gap.
+    // discontinuity. Feed every grid position in order via push/pushMissing,
+    // or call reset on an unknown discontinuity.
     // With either tracking option enabled, loss/reset requires a fresh center
     // search and configure before samples are accepted again.
     // Output metrics are assigned only for Symbol/Erasure.
-    TimingEvent push(int16_t sample, SymbolMetrics& output) {
+    TimingEvent push(int16_t sample, SymbolMetrics& output) { return advance(sample,true,output); }
+    // Preserve the nominal symbol grid without treating an absent sample
+    // as silence or a measured ADC value.
+    TimingEvent pushMissing(SymbolMetrics& output) { return advance(0,false,output); }
+private:
+    TimingEvent advance(int16_t sample,bool valid,SymbolMetrics& output) {
         if(!n_||needsCenter_) return TimingEvent::None;
-        ring_[write_]=ring_[write_+capacity_]=sample;
+        if(!valid)clean_=0;
+        else if(clean_<capacity_)++clean_;
+        ring_[write_]=ring_[write_+capacity_]=sample; // never analysed if its window is incomplete
         if(++write_==capacity_) write_=0;
         if(filled_<capacity_) ++filled_;
         if(filled_<n_) return TimingEvent::None;
@@ -64,7 +72,7 @@ public:
             return deliver(output,ring_+write_+capacity_-n_);
         }
 
-        const auto m=bank_.analyse(ring_+write_+capacity_-n_,n_);
+        const auto m=clean_>=n_?bank_.analyse(ring_+write_+capacity_-n_,n_):SymbolMetrics{};
         auto& c=candidates_[phase];
         if(m.valid) c.score+=m.peakFraction>0.5f?0.5f:m.peakFraction;
         if(usable(m)) {
@@ -95,9 +103,8 @@ public:
         for(auto& trial:candidates_) trial=Candidate{};
         return TimingEvent::None;
     }
-private:
     TimingEvent deliver(SymbolMetrics& output,const int16_t* samples) {
-        auto m=bank_.analyse(samples,n_);
+        auto m=clean_>=n_?bank_.analyse(samples,n_):SymbolMetrics{};
         const float detectedCenter=centerHz();
         if(!usable(m)||(tracking_&&!tracker_.update(samples,n_,m))) {
             if(clocking_) { clock_.reset();last_=kTones; }
@@ -109,7 +116,7 @@ private:
             reset();return TimingEvent::Lost;
         }
         bad_=0;
-        if(clocking_&&filled_>=2*n_) {
+        if(clocking_&&clean_>=2*n_) {
             const int correction=clock_.update(ring_+write_,n_,mode_,detectedCenter,rate_,last_,m.bestTone);
             until_=std::size_t(int(n_)+correction);
         }
@@ -145,7 +152,7 @@ private:
     // to the longest supported 6-kHz symbol; no heap or window copying.
     int16_t ring_[4*384]{};
     Candidate candidates_[kPhases]{};
-    std::size_t n_=0,hop_=0,capacity_=0,write_=0,filled_=0,until_=0;
+    std::size_t n_=0,hop_=0,capacity_=0,write_=0,filled_=0,until_=0,clean_=0;
     uint8_t phase_=0,epochs_=0,selected_=kPhases,bad_=0,same_=0,last_=kTones;
 };
 } // namespace mfsk
