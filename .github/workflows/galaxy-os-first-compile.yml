@@ -414,6 +414,27 @@ jobs:
           (cd release-artifacts && sha256sum --check SHA256SUMS.txt)
           ls -lh release-artifacts/
 
+      # Keep the already validated firmware available even if release creation
+      # is refused. This is separate from Release publishing and uses no PAT.
+      - name: Archive verified language images for short-term fallback
+        id: archive_language_images
+        if: success()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Galaxy-OS-build-${{ github.run_number }}-attempt-${{ github.run_attempt }}-verified
+          path: |
+            release-artifacts/*.bin
+            release-artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 6
+          overwrite: false
+
+      - name: Report unavailable firmware backup
+        if: steps.archive_language_images.outcome == 'failure'
+        run: echo "::warning::Verified firmware artifact could not be archived; normal release publishing will still be attempted."
+
       - name: Publish one release for all four language images
         id: publish_language_release
         if: success()
