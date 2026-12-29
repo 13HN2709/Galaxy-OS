@@ -2,6 +2,7 @@
 #include "MfskToneBank.h"
 #include "MfskFrequencyTracker.h"
 #include "MfskClockTracker.h"
+#include "MfskObservedToneFit.h"
 
 namespace mfsk {
 // Coarse acquisition at a configured center and nominal sample rate.
@@ -9,9 +10,9 @@ namespace mfsk {
 enum class TimingEvent : uint8_t { None, Acquired, Symbol, Erasure, Lost };
 class SymbolTiming {
 public:
-    bool configure(Mode mode, float centerHz, uint32_t rate, bool trackFrequency=false, bool trackClock=false) {
+    bool configure(Mode mode, float centerHz, uint32_t rate, bool trackFrequency=false, bool trackClock=false,bool allowObservedFit=false) {
         mode_=mode;rate_=rate;anchor_=centerHz;
-        tracking_=trackFrequency;clocking_=trackClock;
+        tracking_=trackFrequency;clocking_=trackClock;observedFit_=allowObservedFit;
         n_=bank_.configure(mode,centerHz,rate)?bank_.symbolSamples():0;
         if(tracking_&&!tracker_.configure(mode,centerHz,rate)) n_=0;
         hop_=n_/kPhases;capacity_=clocking_?2*n_:n_;
@@ -22,7 +23,7 @@ public:
     void reset() {
         // An optionally tracked stream cannot safely reuse its old center after a
         // transport gap/loss. Require a fresh configure from the caller.
-        needsCenter_=tracking_||clocking_;
+        needsCenter_=tracking_||clocking_;lastObservedFit_=false;
         clock_.reset();
         if(tracking_&&n_) {
             tracker_.reset();
@@ -35,6 +36,7 @@ public:
         last_=kTones;
         for(auto& c:candidates_) c=Candidate{};
     }
+    bool lastObservedFit() const { return lastObservedFit_; }
     bool acquired() const { return selected_<kPhases; }
     int clockAdjustment() const { return clock_.adjustment(); }
     unsigned clockObservations() const { return clock_.observations(); }
@@ -51,10 +53,14 @@ public:
     TimingEvent pushMissing(SymbolMetrics& output) { return advance(0,false,output); }
 private:
     TimingEvent advance(int16_t sample,bool valid,SymbolMetrics& output) {
+        lastObservedFit_=false;
         if(!n_||needsCenter_) return TimingEvent::None;
         if(!valid)clean_=0;
         else if(clean_<capacity_)++clean_;
-        ring_[write_]=ring_[write_+capacity_]=sample; // never analysed if its window is incomplete
+        ring_[write_]=ring_[write_+capacity_]=sample;
+        if(observedFit_) {
+            observed_.set(write_,valid);observed_.set(write_+capacity_,valid);
+        }
         if(++write_==capacity_) write_=0;
         if(filled_<capacity_) ++filled_;
         if(filled_<n_) return TimingEvent::None;
@@ -104,9 +110,23 @@ private:
         return TimingEvent::None;
     }
     TimingEvent deliver(SymbolMetrics& output,const int16_t* samples) {
-        auto m=clean_>=n_?bank_.analyse(samples,n_):SymbolMetrics{};
+        const bool incomplete=clean_<n_;
+        auto m=!incomplete?bank_.analyse(samples,n_):SymbolMetrics{};
         const float detectedCenter=centerHz();
-        if(!usable(m)||(tracking_&&!tracker_.update(samples,n_,m))) {
+        if(incomplete&&observedFit_) {
+            m=fitObservedTone(mode_,detectedCenter,rate_,samples,n_,observed_,
+                              std::size_t(samples-ring_));
+            if(usable(m)) {
+                // A qualified partial result may inform FEC, but supplies no
+                // adjacent-transition or frequency tracking evidence.
+                bad_=0;clock_.reset();
+                if(m.bestTone==last_) {
+                    if(++same_>=48) { reset();return TimingEvent::Lost; }
+                } else { last_=m.bestTone;same_=0; }
+                lastObservedFit_=true;output=m;return TimingEvent::Symbol;
+            }
+        }
+        if(incomplete||!usable(m)||(tracking_&&!tracker_.update(samples,n_,m))) {
             if(clocking_) { clock_.reset();last_=kTones; }
             if(++bad_>=6) { reset(); return TimingEvent::Lost; }
             output=SymbolMetrics{};
@@ -146,11 +166,12 @@ private:
     Mode mode_=Mode::Mfsk16;
     uint32_t rate_=0;
     float anchor_=0;
-    bool tracking_=false,clocking_=false,needsCenter_=false;
+    bool tracking_=false,clocking_=false,needsCenter_=false,observedFit_=false,lastObservedFit_=false;
     // Duplicated circular storage gives a contiguous latest N samples
     // (2N when clock recovery is selected). Capacity stays bounded
     // to the longest supported 6-kHz symbol; no heap or window copying.
     int16_t ring_[4*384]{};
+    ObservedMask observed_;
     Candidate candidates_[kPhases]{};
     std::size_t n_=0,hop_=0,capacity_=0,write_=0,filled_=0,until_=0,clean_=0;
     uint8_t phase_=0,epochs_=0,selected_=kPhases,bad_=0,same_=0,last_=kTones;

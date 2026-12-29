@@ -993,10 +993,151 @@ static void checkBoundedSampleGaps() {
   std::printf("MFSK bounded missing grid: %u exact reference tails, %u dense MFSK16 cases fail closed; incomplete center/timing windows, neutral erasures, 9 unrelated signals and bounded resets verified\n",positive,dense16);
 }
 
+// Independent masked-fit checks. The unobserved values contain deliberate
+// hostile placeholders; changing them must leave the entire fit identical.
+static void checkObservedFits() {
+  unsigned positive=0,negative=0;
+  for(auto mode:{Mode::Mfsk16,Mode::Mfsk32,Mode::Mfsk64})for(uint32_t rate:{4000u,6000u}) {
+    const auto n=samplesPerSymbol(mode,rate);
+    const float center=mode==Mode::Mfsk64&&rate==4000?1200.0f:1500.0f;
+    const unsigned limit=unsigned(std::min(std::size_t(8),n/16));
+    const auto first=ObservedMask::kPositions-n; // exercise final mask bit
+    int16_t x[384]{},other[384]{};
+    for(unsigned tone=0;tone<16;++tone)for(unsigned phase=0;phase<4;++phase)for(unsigned placement=0;placement<3;++placement) {
+      ObservedMask mask;
+      for(std::size_t i=0;i<n;++i) {
+        const bool observed=placement==0?i>=limit:placement==1?i<n-limit:i%unsigned(n/limit)!=0;
+        mask.set(first+i,observed);
+        const double f=toneFrequency(mode,center,tone)+(phase%2?.1:-.1)*toneSpacing(mode);
+        x[i]=int16_t(std::lround(12000*std::cos(.42+phase*.75+6.283185307179586*f*i/rate)+300+int((i*37+tone)%401)-200));
+        other[i]=x[i];
+        if(!observed){x[i]=32767;other[i]=-32768;}
+      }
+      const auto a=fitObservedTone(mode,center,rate,x,n,mask,first);
+      const auto b=fitObservedTone(mode,center,rate,other,n,mask,first);
+      assert(a.valid&&a.bestTone==tone&&a.grayWord==grayDecode(uint8_t(tone))&&b.valid&&b.bestTone==a.bestTone);
+      assert(a.peakFraction==b.peakFraction&&a.dominance==b.dominance);
+      for(unsigned k=0;k<16;++k)assert(a.power[k]==b.power[k]);
+      for(unsigned k=0;k<4;++k) {
+        assert(a.soft[k]==b.soft[k]&&std::fabs(a.soft[k])<=.75f);
+        assert((a.soft[k]>0)==bool(a.grayWord&(1u<<(3-k))));
+      }
+      ++positive;
+    }
+    for(unsigned kind=0;kind<6;++kind) {
+      ObservedMask mask;uint32_t noise=0x5ca1ab1e;
+      for(std::size_t i=0;i<n;++i) {
+        mask.set(first+i,kind==0|| (kind!=1&&i>=(kind==2?limit+1:limit)));
+        noise^=noise<<13;noise^=noise>>17;noise^=noise<<5;
+        const double a=6.283185307179586*toneFrequency(mode,center,2)*i/rate;
+        const double b=6.283185307179586*toneFrequency(mode,center,12)*i/rate;
+        x[i]=kind==3?1234:kind==4?int16_t(int(noise%24001)-12000):
+          kind==5?int16_t(std::lround(6000*std::cos(a)+6000*std::cos(b))):int16_t(std::lround(12000*std::cos(a)));
+      }
+      const auto m=fitObservedTone(mode,center,rate,x,n,mask,first);
+      assert(!m.valid);for(auto q:m.soft)assert(q==0);++negative;
+    }
+    ObservedMask empty;assert(!fitObservedTone(mode,center,rate,x,n,empty,ObservedMask::kPositions-1).valid);
+    assert(!fitObservedTone(mode,std::numeric_limits<float>::quiet_NaN(),rate,x,n,empty,first).valid);
+  }
+  std::printf("MFSK observed-only fit: %u exact tone/phase/mask cases with hostile missing values, %u rejection cases\n",positive,negative);
+}
+
+static void checkObservedReference(Mode mode,uint32_t rate,unsigned period,unsigned offset,unsigned hole,int ppm,float shift,bool noisy) {
+  TextSession session;assert(session.configure(mode,1500,rate,true));
+  const char* trace=mode==Mode::Mfsk64?mfsk_reference::kToneTrace64:mfsk_reference::kToneTrace16And32;
+  const auto n=samplesPerSymbol(mode,rate);
+  const double ratio=1.+ppm/1.e6,center=(1500.+shift*toneSpacing(mode))/ratio;
+  std::size_t pos=0,previousEnd=0;double phase=.45;uint32_t noise=0x5ca1ab1e;
+  for(unsigned sym=0;trace[sym];++sym) {
+    unsigned tone=trace[sym]<='9'?trace[sym]-'0':trace[sym]-'a'+10;
+    std::size_t end=std::lround((sym+1)*n*ratio),length=end-previousEnd;previousEnd=end;
+    for(std::size_t j=0;j<length;++j,++pos) {
+      phase+=6.283185307179586*(center+(double(tone)-7.5)*toneSpacing(mode)/ratio)/rate;
+      if(phase>=6.283185307179586)phase-=6.283185307179586;
+      noise^=noise<<13;noise^=noise>>17;noise^=noise<<5;
+      if((pos+offset)%period<hole)session.missingSamples(1);
+      else session.push(int16_t(std::lround(11000*std::cos(phase)+(noisy?int(noise%1201)-600:0))));
+    }
+  }
+  assert(session.acquisitions()==1&&session.losses()==0&&session.observedSymbols()>0);
+  assert(std::string(session.output().text()).find(mfsk_reference::kExpectedTail)!=std::string::npos);
+}
+
+static void checkObservedStreams() {
+  unsigned positives=0,negatives=0;
+  for(auto mode:{Mode::Mfsk16,Mode::Mfsk32}) {
+    for(unsigned period:{2000u,4000u,8192u})for(unsigned off:{0u,37u,119u})for(unsigned hole:{1u,4u,8u}) {
+      checkObservedReference(mode,4000,period,off,hole,0,0,false);++positives;
+    }
+    for(int ppm:{-4000,-2000,0,2000,4000})for(float shift:{-1.37f,1.63f}) {
+      checkObservedReference(mode,4000,2000,37,8,ppm,shift,true);++positives;
+    }
+    // Check an approved partial fit neither advances the tracked center
+    // nor uses the missing window for a clock-transition observation.
+    SymbolTiming timing;SymbolMetrics metrics;
+    assert(timing.configure(mode,1500,4000,true,true,true));
+    const auto symbolN=samplesPerSymbol(mode);
+    const char* tr=mfsk_reference::kToneTrace16And32;
+    unsigned acquired=0,partial=0;double angle=.45;std::size_t sampleIndex=0;
+    for(unsigned sym=0;sym<300;++sym) {
+      unsigned tone=tr[sym]<='9'?tr[sym]-'0':tr[sym]-'a'+10;
+      for(unsigned j=0;j<symbolN;++j,++sampleIndex) {
+        angle+=6.283185307179586*toneFrequency(mode,1500,tone)/4000;
+        if(angle>=6.283185307179586)angle-=6.283185307179586;
+        const float formerCenter=timing.centerHz();
+        const auto e=sampleIndex%2000<8?timing.pushMissing(metrics):timing.push(int16_t(std::lround(12000*std::cos(angle))),metrics);
+        if(e==TimingEvent::Acquired)++acquired;
+        if(timing.lastObservedFit()) {
+          assert(e==TimingEvent::Symbol&&metrics.valid&&timing.centerHz()==formerCenter&&timing.clockObservations()==0&&timing.clockAdjustment()==0);
+          ++partial;
+        }
+        assert(e!=TimingEvent::Lost);
+      }
+    }
+    assert(acquired==1&&partial>10);
+    timing.reset();assert(!timing.lastObservedFit());
+    // Real center/timing acquisition of non-MFSK-coded FSK must still
+    // fail the existing FEC gate with optional partial-fit evidence.
+    for(unsigned kind=0;kind<4;++kind) {
+      TextSession invalid;assert(invalid.configure(mode,1500,4000,true));
+      const auto n=samplesPerSymbol(mode);
+      double phase=.45,phase2=.12;uint32_t random=0x5ca1ab1eU + kind;
+      std::size_t pos=0;
+      for(unsigned sym=0;sym<1000;++sym) {
+        random^=random<<13;random^=random>>17;random^=random<<5;
+        unsigned tone=random&15u,other=(tone+7)&15u;
+        for(std::size_t j=0;j<n;++j,++pos) {
+          phase+=6.283185307179586*toneFrequency(mode,1500,tone)/4000;
+          phase2+=6.283185307179586*toneFrequency(mode,1500,other)/4000;
+          if(phase>=6.283185307179586)phase-=6.283185307179586;
+          if(phase2>=6.283185307179586)phase2-=6.283185307179586;
+          if(pos%2000<8)invalid.missingSamples(1);
+          else invalid.push(int16_t(std::lround(7500*std::cos(phase)+(kind==3?7500*std::cos(phase2):0))));
+        }
+      }
+      if(kind<3)assert(invalid.acquisitions()>0&&invalid.observedSymbols()>0);
+      assert(invalid.output().size()==0);++negatives;
+    }
+    // With missing positions in every candidate window, opt-in mode
+    // cannot acquire (no fitting prior to an independently acquired phase).
+    TextSession dense;assert(dense.configure(mode,1500,4000,true));
+    const auto n=samplesPerSymbol(mode);
+    double phase=.0;
+    for(unsigned i=0;i<500*n;++i) {
+      phase+=6.283185307179586*toneFrequency(mode,1500,(i/n)%16)/4000;
+      if(phase>=6.283185307179586)phase-=6.283185307179586;
+      if(i%n==n/2)dense.missingSamples(1);else dense.push(int16_t(std::lround(12000*std::cos(phase))));
+    }
+    assert(dense.acquisitions()==0&&dense.observedSymbols()==0&&dense.output().size()==0);
+  }
+  std::printf("MFSK observed-only streams: %u exact independent reference tails (including dense MFSK16 and +/-4000 ppm), %u unrelated FSK cases rejected; pre-lock incomplete windows still rejected\n",positives,negatives);
+}
+
 int main() {
   assert(quantizeSoft(1.0f)==127&&quantizeSoft(-1.0f)==-127);
   assert(quantizeSoft(0.0f)==0&&quantizeSoft(std::numeric_limits<float>::quiet_NaN())==0);
-  checkBoundedSampleGaps();
+  checkBoundedSampleGaps();checkObservedFits();checkObservedStreams();
   checkRxGateAndAssembly(); checkRxRuntime(Mode::Mfsk16); checkRxRuntime(Mode::Mfsk32);
   std::printf("MFSK RX runtime: epoch/stop/restart, explicit sample-gap assembler, 2 exact queued reference texts\n");
   checkPcmQueue(); checkQueuedSession(Mode::Mfsk16); checkQueuedSession(Mode::Mfsk32);

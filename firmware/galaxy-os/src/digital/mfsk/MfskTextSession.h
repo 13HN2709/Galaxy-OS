@@ -125,9 +125,9 @@ public:
     // gaps always reset; only bounded, explicitly counted missing grid
     // positions may advance time without supplying evidence.
     static constexpr unsigned kMaxMissingRun=8;
-    bool configure(Mode mode,float nominalHz,uint32_t rate) {
-        output_.reset();losses_=acquisitions_=0;missingRun_=0;
-        mode_=mode;rate_=rate;
+    bool configure(Mode mode,float nominalHz,uint32_t rate,bool allowObservedFit=false) {
+        output_.reset();losses_=acquisitions_=observedSymbols_=0;missingRun_=0;
+        mode_=mode;rate_=rate;observedFit_=allowObservedFit;
         state_=TextState::Idle;
         timing_.reset();stream_.reset();parser_.reset();
         if(!center_.configure(mode,nominalHz,rate))return false;
@@ -138,6 +138,7 @@ public:
     const TextOutput& output() const { return output_; }
     uint32_t losses() const { return losses_; }
     uint32_t acquisitions() const { return acquisitions_; }
+    uint32_t observedSymbols() const { return observedSymbols_; }
     float centerHz() const {
         return state_==TextState::SymbolSearch||state_==TextState::Quality||
                state_==TextState::Receiving?timing_.centerHz():0.0f;
@@ -171,7 +172,7 @@ private:
         if(state_==TextState::CenterSearch) {
             float hz=0;
             if(valid?center_.push(sample,hz):center_.pushMissing(hz)) {
-                if(timing_.configure(mode_,hz,rate_,true,true)) {
+                if(timing_.configure(mode_,hz,rate_,true,true,observedFit_)) {
                     attemptSamples_=0;state_=TextState::SymbolSearch;
                 } else center_.reset();
             }
@@ -190,8 +191,10 @@ private:
         }
         if(event==TimingEvent::Lost) { ++losses_;searchAgain();return; }
         SoftBit q[4]{};
-        if(event==TimingEvent::Symbol)
+        if(event==TimingEvent::Symbol) {
+            if(timing_.lastObservedFit()&&observedSymbols_!=~uint32_t(0))++observedSymbols_;
             for(unsigned k=0;k<4;++k)q[k]=quantizeSoft(metrics_.soft[k]);
+        }
         QualifiedBit filtered[2]{};
         const auto count=stream_.push(q,filtered);
         for(std::size_t k=0;k<count;++k) {
@@ -220,9 +223,10 @@ private:
     // Reuse the metrics object rather than allocating it on every sample.
     SymbolMetrics metrics_;
     Mode mode_=Mode::Mfsk16;
-    uint32_t rate_=0,losses_=0,acquisitions_=0;
+    uint32_t rate_=0,losses_=0,acquisitions_=0,observedSymbols_=0;
     std::size_t symbolSamples_=0,attemptSamples_=0;
     unsigned missingRun_=0;
+    bool observedFit_=false;
     TextState state_=TextState::Idle;
 };
 }
