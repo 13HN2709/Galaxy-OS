@@ -11,9 +11,25 @@ inline uint8_t migrateFM(uint8_t old){
 }
 inline uint8_t migrateTheme(uint8_t old){return old==2?4:0;}
 inline uint8_t normalizeTheme(uint8_t id){return id<kThemeCount?id:0;}
-inline uint32_t physStepKHz(uint8_t area,bool fm){
+// The last (finest) editable digit follows the live receiver step.
+// Higher digits remain independent coarse decade controls.
+inline uint32_t physStepKHz(uint8_t area,bool fm,uint16_t activeStepKHz=0){
   constexpr uint32_t steps[]={10000,1000,100,10,1};
-  return area>=1&&area<=5?steps[area-1]*(fm?10U:1U):0;
+  if(area<1||area>5)return 0;
+  if(area==5&&activeStepKHz)return activeStepKHz;
+  return steps[area-1]*(fm?10U:1U);
+}
+// Preserve the Physics editor's existing no-wrap behavior at band limits.
+// A rejected turn leaves the caller's target unchanged.
+inline bool physTuneTarget(uint8_t area,bool fm,uint16_t activeStepKHz,
+                           uint32_t frequencyKHz,int16_t delta,
+                           uint32_t minimumKHz,uint32_t maximumKHz,uint32_t& targetKHz){
+  const uint32_t step=physStepKHz(area,fm,activeStepKHz);
+  if(!step||!delta||minimumKHz>maximumKHz)return false;
+  const int64_t next=static_cast<int64_t>(frequencyKHz)+static_cast<int64_t>(delta)*step;
+  if(next<minimumKHz||next>maximumKHz)return false;
+  targetKHz=static_cast<uint32_t>(next);
+  return true;
 }
 inline uint8_t nextPhysArea(uint8_t area,int16_t delta){int i=(static_cast<int>(area)+delta)%7;return static_cast<uint8_t>(i<0?i+7:i);}
 }

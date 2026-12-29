@@ -1820,10 +1820,13 @@ void loop() {
         if(physLayout&&!menuOpen&&!bfoAdjustmentActive&&!frequencyCursorActive&&(physDigitEditing||!inputEvent.buttonHeld)) {
           if(physDigitEditing) {
             const auto& live=radio.snapshot();
-            const uint32_t step=AtsLayouts::physStepKHz(physSelectedArea,live.modulation==RadioModulation::FM);
-            const int64_t target=static_cast<int64_t>(live.frequencyKHz)+static_cast<int64_t>(rotationDelta)*step;
-            if(step && target>=live.bandMinimumKHz && target<=live.bandMaximumKHz &&
-               radio.tune(static_cast<uint32_t>(target)))display.notifyTuning();
+            uint32_t target=live.frequencyKHz;
+            // Use the same current step as RadioCore::nextChannel, not the
+            // displayed digit's fixed unit or a potentially stale snapshot.
+            if(AtsLayouts::physTuneTarget(physSelectedArea,live.modulation==RadioModulation::FM,
+                                         BandManager::currentStepKHz(),live.frequencyKHz,rotationDelta,
+                                         live.bandMinimumKHz,live.bandMaximumKHz,target) &&
+               radio.tune(target))display.notifyTuning();
           } else physSelectedArea=AtsLayouts::nextPhysArea(physSelectedArea,rotationDelta);
           break;
         }
