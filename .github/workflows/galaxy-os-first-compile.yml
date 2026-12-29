@@ -35,6 +35,9 @@ jobs:
           g++ -std=c++17 -O2 -Wall -Wextra -pedantic firmware/galaxy-os/tests/phys_tuning_host_tests.cpp -o "$RUNNER_TEMP/phys-tuning-host"
           "$RUNNER_TEMP/phys-tuning-host"
 
+      - name: Verify decoder frequency page centering in all four languages
+        run: python3 firmware/galaxy-os/tests/run_decoder_frequency_page_host_test.py
+
       - name: Check adaptive live waterfall CPU policy
         run: |
           set -euo pipefail

@@ -1471,28 +1471,28 @@ void drawDecoderFrequencyPage(Canvas& c,uint8_t category,uint8_t selection) {
   c.setTextColor(cyan,navy); drawFittedMenuText(c,localizedDecoderCategory(category),18,302,10,cyan,&lgfx::fonts::Font2,MenuTextAlign::Center); c.drawFastHLine(10,34,300,blue);
   char line[64];
   if(selection==0) {
-    c.setTextColor(yellow,navy); GalaxyLocale::Font::drawFit(c,GalaxyLocale::MenuText::Back,160,72,280,&lgfx::fonts::Font2);
-    c.setTextColor(white,navy); c.setFont(&lgfx::fonts::Font2);
-    GalaxyLocale::Font::drawFit(c,GalaxyLocale::ProgramText::CategoryBack,160,101,280,&lgfx::fonts::Font2);
+    drawFittedMenuText(c,GalaxyLocale::MenuText::Back,18,302,72,yellow,&lgfx::fonts::Font2,MenuTextAlign::Center);
+    drawFittedMenuText(c,GalaxyLocale::ProgramText::CategoryBack,18,302,101,white,&lgfx::fonts::Font2,MenuTextAlign::Center);
   } else {
     const DecoderFrequencyPreset& preset=kDecoderFrequencyPresets[group.firstPreset+selection-1];
     c.setTextColor(green,navy); drawFittedMenuText(c,DecoderFrequencyPresentation::label(preset),18,302,43,green,&lgfx::fonts::Font2,MenuTextAlign::Center);
-    c.setTextColor(white,navy); c.setFont(&lgfx::fonts::Font2);
+    // Fitted menu text sets TL_DATUM. Center every row explicitly instead
+    // of assuming a previous center datum survives drawing the heading.
     if(isOliviaDecoderKind(preset.decoder)||preset.decoder==DecoderKind::WSPR||preset.decoder==DecoderKind::FELDHELL)snprintf(line,sizeof(line),"%.3f kHz  |  USB",preset.frequencyKHz+preset.bfoOffsetHz/1000.0);
     else snprintf(line,sizeof(line),"%lu kHz  |  %s",static_cast<unsigned long>(preset.frequencyKHz),
       preset.modulation==RadioModulation::USB?"USB":preset.modulation==RadioModulation::LSB?"LSB":"AM");
-    c.drawString(line,160,88);
+    drawFittedMenuText(c,line,18,302,88,white,&lgfx::fonts::Font2,MenuTextAlign::Center);
     const char* kind=preset.decoder==DecoderKind::CW?"CW":
       preset.decoder==DecoderKind::FT8?"FT8":
       preset.decoder==DecoderKind::FT4?"FT4":preset.decoder==DecoderKind::RTTY?"RTTY":preset.decoder==DecoderKind::NAVTEX?"NAVTEX":preset.decoder==DecoderKind::WEFAX?"WEFAX":preset.decoder==DecoderKind::PSK31?"PSK31":preset.decoder==DecoderKind::PSK63?"PSK63":preset.decoder==DecoderKind::PSK125?"PSK125":preset.decoder==DecoderKind::HFAPRS?"HF APRS":preset.decoder==DecoderKind::SSTV?"SSTV":preset.decoder==DecoderKind::OLIVIA?"OLIVIA 8/250":preset.decoder==DecoderKind::CONTESTIA?"CONTESTIA 8/250":preset.decoder==DecoderKind::WSPR?"WSPR":preset.decoder==DecoderKind::FELDHELL?"FELD-HELL":preset.decoder==DecoderKind::JS8?"JS8":nullptr;
     char decoderLabel[64];
     if(kind)snprintf(decoderLabel,sizeof(decoderLabel),GalaxyLocale::ProgramText::PresetDecoderKindFmt,kind);
     const char* decoder=(preset.decoder==DecoderKind::CONTESTIA||preset.decoder==DecoderKind::FELDHELL)?GalaxyLocale::DecoderText::OliviaShared:kind?decoderLabel:GalaxyLocale::ProgramText::RxOnly;
-    c.setTextColor(yellow,navy); c.setFont(&lgfx::fonts::Font0); GalaxyLocale::Font::drawFit(c,decoder,160,113,284,&lgfx::fonts::Font0);
-    if(preset.bfoOffsetHz!=0){snprintf(line,sizeof(line),"BFO %+d Hz",static_cast<int>(preset.bfoOffsetHz));c.drawString(line,160,126);}
+    drawFittedMenuText(c,decoder,18,302,113,yellow,&lgfx::fonts::Font0,MenuTextAlign::Center);
+    if(preset.bfoOffsetHz!=0){snprintf(line,sizeof(line),"BFO %+d Hz",static_cast<int>(preset.bfoOffsetHz));drawFittedMenuText(c,line,18,302,126,yellow,&lgfx::fonts::Font0,MenuTextAlign::Center);}
   }
   snprintf(line,sizeof(line),"%02u / %02u",static_cast<unsigned>(selection+1),static_cast<unsigned>(group.presetCount+1));
-  c.setTextColor(cyan,navy); c.setFont(&lgfx::fonts::Font0); c.drawString(line,160,137);
+  drawFittedMenuText(c,line,18,302,137,cyan,&lgfx::fonts::Font0,MenuTextAlign::Center);
   drawFittedMenuText(c,GalaxyLocale::ProgramText::TurnChooseBack,12,160,151,cyan,&lgfx::fonts::Font0);
   drawFittedMenuText(c,selection==0?GalaxyLocale::MenuText::ClickBack:GalaxyLocale::ProgramText::ClickTuneStart,164,308,151,cyan,&lgfx::fonts::Font0,MenuTextAlign::Right);
   c.setTextDatum(TL_DATUM); c.setFont(&lgfx::fonts::Font0);
