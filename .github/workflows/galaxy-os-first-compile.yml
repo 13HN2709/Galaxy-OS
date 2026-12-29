@@ -122,6 +122,15 @@ jobs:
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic firmware/galaxy-os/tests/mfsk_tracking_host_tests.cpp -o "$RUNNER_TEMP/mfsk-tracking-host"
           "$RUNNER_TEMP/mfsk-tracking-host"
 
+      - name: Verify MFSK exclusive ADC handoff and worker retirement (SDK mocks, host only)
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -pthread -DMFSK_TEST_ESP_CRITICAL=1 -DCONFIG_IDF_TARGET_ESP32S3=1 \
+            -I firmware/galaxy-os/tests/mfsk_device_mock -I firmware/galaxy-os/tests/mfsk_adc_mock -I firmware/galaxy-os/tests/mfsk_sync_mock \
+            firmware/galaxy-os/tests/mfsk_device_lifecycle_mock_host_tests.cpp firmware/galaxy-os/src/digital/mfsk/MfskDeviceService.cpp firmware/galaxy-os/src/digital/mfsk/MfskAdc2OneShot.cpp -o "$RUNNER_TEMP/mfsk-device-mock"
+          "$RUNNER_TEMP/mfsk-device-mock"
+          python3 firmware/galaxy-os/tests/run_mfsk_ui_host_test.py
+
       - name: Verify JS8 NORMAL raw RX against pinned official WAV (host only)
         run: bash firmware/galaxy-os/tests/run_js8_host_tests.sh
 

@@ -15,6 +15,16 @@ public:
   bool subscribe(void* context, Consumer consumer);
   void unsubscribe(void* context);
   bool running() const { return taskRunning_; }
+  // Read-only admission check for a distinct ADC2 owner. No change to
+  // subscription, capture, sampling or the old worker shutdown path.
+  bool retiredForExclusiveAdc() {
+    if (!initialized_) return !taskHandle_ && !taskRunning_;
+    if (!lifecycleMutex_ || xSemaphoreTake(lifecycleMutex_, 0) != pdTRUE) return false;
+    bool idle = !taskHandle_ && !taskRunning_;
+    for (const auto& subscriber : subscribers_) if (subscriber.context || subscriber.consumer) idle = false;
+    xSemaphoreGive(lifecycleMutex_);
+    return idle;
+  }
 
 private:
   struct Subscriber { void* context = nullptr; Consumer consumer = nullptr; };

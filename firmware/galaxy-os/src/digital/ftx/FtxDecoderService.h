@@ -25,6 +25,12 @@ public:
   FtxEngine engine() const { return engine_; }
   void exit();
   bool active() const { return active_; }
+  // Main-loop-only observation; false also after a retained stop timeout.
+  // Does not change the FTX engine, slot, sampling or worker lifecycle.
+  bool retiredForExclusiveAdc() const {
+    return !active_ && !initialized_ && !task_ && !capture_ && !queue_ &&
+           !engineMutex_ && !resultMutex_ && !workerStopped_;
+  }
   uint16_t audioLevel() const { return audioLevel_; }
   FtxMode mode() const { return mode_; }
   bool offlineSyncLocked() const { return offlineLocked_; }

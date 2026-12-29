@@ -87,7 +87,9 @@ static const MenuEntryDefinition kDecoderMenuEntries[] = {
   {MenuId::Decoder, MenuEntryId::DecoderSstv, CommandId::OpenSstvDecoder, MenuEntryKind::Command, AvailabilityId::Implemented, MenuId::Invalid, ViewKind::ProgramScreen, "SSTV / M1 / ROBOT 36"},
   {MenuId::Decoder, MenuEntryId::DecoderOlivia, CommandId::OpenOliviaDecoder, MenuEntryKind::Command, AvailabilityId::Implemented, MenuId::Invalid, ViewKind::ProgramScreen, "OLIVIA / CONTESTIA"},
   {MenuId::Decoder, MenuEntryId::DecoderWspr, CommandId::OpenWsprDecoder, MenuEntryKind::Command, AvailabilityId::Implemented, MenuId::Invalid, ViewKind::ProgramScreen, "WSPR"},
-  {MenuId::Decoder, MenuEntryId::DecoderFeldHell, CommandId::OpenFeldHellDecoder, MenuEntryKind::Command, AvailabilityId::Implemented, MenuId::Invalid, ViewKind::ProgramScreen, "FELD-HELL"}
+  {MenuId::Decoder, MenuEntryId::DecoderFeldHell, CommandId::OpenFeldHellDecoder, MenuEntryKind::Command, AvailabilityId::Implemented, MenuId::Invalid, ViewKind::ProgramScreen, "FELD-HELL"},
+  {MenuId::Decoder, MenuEntryId::DecoderMfsk16, CommandId::OpenMfsk16Decoder, MenuEntryKind::Command, AvailabilityId::Implemented, MenuId::Invalid, ViewKind::ProgramScreen, "MFSK16 (TEST)"},
+  {MenuId::Decoder, MenuEntryId::DecoderMfsk32, CommandId::OpenMfsk32Decoder, MenuEntryKind::Command, AvailabilityId::Implemented, MenuId::Invalid, ViewKind::ProgramScreen, "MFSK32 (TEST)"}
 };
 
 // PROGRAMME -> RF-MONITOR. Existing FM panorama is not proven equivalent.
@@ -145,7 +147,7 @@ static const MenuEntryDefinition kSettingsMenuEntries[] = {
 // Compile-time guards for the ATS hierarchy and settings extension boundary.
 static_assert(sizeof(kMainMenuEntries) / sizeof(kMainMenuEntries[0]) == 22, "ATS main menu must retain 22 entries");
 static_assert(sizeof(kProgrammesMenuEntries) / sizeof(kProgrammesMenuEntries[0]) == 9, "ATS PROGRAMME menu must retain 9 entries");
-static_assert(sizeof(kDecoderMenuEntries) / sizeof(kDecoderMenuEntries[0]) == 15, "Decoder menu includes fifteen entries with Feld-Hell");
+static_assert(sizeof(kDecoderMenuEntries) / sizeof(kDecoderMenuEntries[0]) == 17, "Decoder menu includes seventeen entries with MFSK16/32");
 static_assert(sizeof(kRfMonitorMenuEntries) / sizeof(kRfMonitorMenuEntries[0]) == 4, "ATS RF-MONITOR menu must retain 4 entries");
 static_assert(sizeof(kSettingsMenuEntries) / sizeof(kSettingsMenuEntries[0]) == 21, "Settings menu entry count");
 

@@ -37,8 +37,8 @@ int main(){
       ++total;
     }
   }
-  // Feld-Hell appended after the previously verified 73 entries.
-  assert(total==74);
+  // MFSK16/32 appended, all old entry indices unchanged.
+  assert(total==76);
   const auto* psk=findMenuEntry(MenuId::Decoder,MenuEntryId::DecoderPsk31);
   assert(psk && menuEntryIndex(MenuId::Decoder,MenuEntryId::DecoderPsk31)==9);
   assert(psk->command==CommandId::OpenPsk31Decoder && strcmp(psk->label,"PSK31/63/125")==0);
@@ -57,6 +57,11 @@ int main(){
   const auto* hell=findMenuEntry(MenuId::Decoder,MenuEntryId::DecoderFeldHell);
   assert(hell&&menuEntryIndex(MenuId::Decoder,MenuEntryId::DecoderFeldHell)==14);
   assert(hell->command==CommandId::OpenFeldHellDecoder&&strcmp(hell->label,"FELD-HELL")==0);
+  const auto* m16=findMenuEntry(MenuId::Decoder,MenuEntryId::DecoderMfsk16);
+  const auto* m32=findMenuEntry(MenuId::Decoder,MenuEntryId::DecoderMfsk32);
+  assert(m16&&m32&&menuEntryIndex(MenuId::Decoder,m16->id)==15&&menuEntryIndex(MenuId::Decoder,m32->id)==16);
+  assert(m16->command==CommandId::OpenMfsk16Decoder&&strcmp(m16->label,"MFSK16 (TEST)")==0);
+  assert(m32->command==CommandId::OpenMfsk32Decoder&&strcmp(m32->label,"MFSK32 (TEST)")==0);
   for(unsigned n=0;n<quickMenuItemCount(true);++n)assert(validUtf8(quickMenuLabel(true,n)));
   for(const char* label:kWifiMenuLabels)assert(validUtf8(label));
   const uint8_t pages[]={kFmStereoPage,kFmRegionPage,kAgcPage,kSoftMutePage,kDirectLayoutPage,10,kUtcOffsetPage,kBluetoothPage,kUsbPortPage,kTcpPortPage,kRdsTextPage};
