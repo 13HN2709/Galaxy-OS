@@ -334,7 +334,7 @@ static void checkAcquiredText(Mode mode,uint32_t rate,double shift,bool unknownC
 // traces come from PCM rendered by pinned upstream modem components; neither
 // TX Gray mapping nor FEC is computed by this test. Audio is rendered locally
 // from the independent measured indices, without a network dependency.
-static void checkFldigiReference(Mode mode,uint32_t rate,float shift) {
+static void checkFldigiReference(Mode mode,uint32_t rate,float shift,int clockPpm=0) {
   const char* trace=mode==Mode::Mfsk64?mfsk_reference::kToneTrace64:mfsk_reference::kToneTrace16And32;
   CenterSearch search; SymbolTiming timing; Bitstream fec; VaricodeRx parser;
   assert(search.configure(mode,1500.0f,rate));
@@ -344,20 +344,24 @@ static void checkFldigiReference(Mode mode,uint32_t rate,float shift) {
   const auto n=samplesPerSymbol(mode,rate);
   double phase=0.37;
   float center=0;
-  const double actualCenter=1500.0+shift*toneSpacing(mode);
+  const double ratio=1.0+double(clockPpm)/1e6;
+  const double actualCenter=(1500.0+shift*toneSpacing(mode))/ratio;
+  size_t previousEnd=0;
   for(unsigned sym=0;trace[sym];++sym) {
     const char digit=trace[sym];
     const unsigned tone=digit<='9'?digit-'0':digit-'a'+10;
     assert(tone<16);
-    const double frequency=actualCenter+(double(tone)-7.5)*toneSpacing(mode);
-    for(size_t j=0;j<n;++j) {
+    const double frequency=actualCenter+(double(tone)-7.5)*toneSpacing(mode)/ratio;
+    const size_t end=std::lround((sym+1)*n*ratio);
+    const size_t length=end-previousEnd;previousEnd=end;
+    for(size_t j=0;j<length;++j) {
       phase+=6.283185307179586*frequency/rate;
       if(phase>=6.283185307179586)phase-=6.283185307179586;
       const int16_t sample=int16_t(std::lround(12000.0*std::cos(phase)+int(random32()%401)-200));
       if(!centerFound) {
         if(search.push(sample,center)) {
           assert(std::fabs(center-actualCenter)<0.1*toneSpacing(mode));
-          centerFound=true;assert(timing.configure(mode,center,rate,true));
+          centerFound=true;assert(timing.configure(mode,center,rate,true,clockPpm!=0));
         }
         continue;
       }
@@ -381,8 +385,9 @@ static void checkFldigiReference(Mode mode,uint32_t rate,float shift) {
   assert(locks==1&&losses<=1&&erasures==0&&pos!=std::string::npos);
   assert(text.size()-pos-expected.size()<=3); // only CR/EOT/CR after payload
   for(size_t i=pos+expected.size();i<text.size();++i)assert(text[i]=='\r'||text[i]=='\x04');
-  std::printf("Fldigi independently measured tone trace: %.3f baud, %+0.2f tones, %zu exact tail octets\n",
-              double(toneSpacing(mode)),double(shift),expected.size());
+  if(clockPpm) std::printf("Fldigi independent clock trace: %.3f baud, %+d ppm, %zu exact tail octets\n",double(toneSpacing(mode)),clockPpm,expected.size());
+  else std::printf("Fldigi independently measured tone trace: %.3f baud, %+0.2f tones, %zu exact tail octets\n",
+                  double(toneSpacing(mode)),double(shift),expected.size());
 }
 
 int main() {
@@ -416,6 +421,11 @@ int main() {
     checkFldigiReference(Mode::Mfsk16,4000,shift);
     checkFldigiReference(Mode::Mfsk32,4000,shift);
     checkFldigiReference(Mode::Mfsk64,6000,shift);
+  }
+  for(int ppm:{-4000,4000}) {
+    checkFldigiReference(Mode::Mfsk16,4000,0.0f,ppm);
+    checkFldigiReference(Mode::Mfsk32,4000,0.0f,ppm);
+    checkFldigiReference(Mode::Mfsk64,6000,0.0f,ppm);
   }
   std::printf("MFSK soft-bit chain: 482 delay symbols, 4049 noisy FEC bits, 6 x 1024 audio-to-bit fixtures (3 modes, clean/4 symbol erasure); bitstream=%zu B\n",sizeof(Bitstream));
 }
