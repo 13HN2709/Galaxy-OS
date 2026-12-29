@@ -27,25 +27,56 @@ public:
             coeff_[i]=2.0f*std::cos(2.0f*kPi*(first+i*spacing/kBinsPerTone)/float(rate));
         for(std::size_t i=0;i<n;++i) window_[i]=0.5f-0.5f*std::cos(2.0f*kPi*float(i)/float(n));
         n_=n;
+        hop_=n/4;
+        binsPerSample_=kGrid/int(hop_);
+        binsRemainder_=kGrid%int(hop_);
         return true;
     }
     void reset() {
         filled_=windows_=good_=0;
+        pending_=false;
+        bin_=best_=credit_=lastBins_=0;
+        energy_=0.0f;
         for(auto& c:candidates_) c=Candidate{};
     }
     // Returns true only for a new estimate. The output otherwise stays
-    // unchanged. Uses batches of 192 quarter-step overlapping symbol windows.
+    // unchanged. Uses the same 192 quarter-step overlapping windows;
+    // each frozen window is analysed across the following hop.
+    // The result is delayed exactly one hop compared to batch processing.
+    // Exposes Goertzel work for regression checks; not a CPU time metric.
+    unsigned lastGridBins() const { return unsigned(lastBins_); }
     bool push(int16_t sample,float& centerHz) {
+        lastBins_=0;
         if(!n_) return false;
         samples_[filled_++]=sample;
+        if(pending_&&energy_>float(n_)) {
+            // Distribute exactly kGrid complete bin recurrences over hop_
+            // samples. Bresenham-like remainder avoids per-sample division.
+            int budget=binsPerSample_;
+            credit_+=binsRemainder_;
+            if(credit_>=int(hop_)) {credit_-=int(hop_);++budget;}
+            for(int i=0;i<budget;++i) {
+                if(bin_>=kGrid)break;
+                analyseBin(bin_++);
+                ++lastBins_;
+            }
+        }
         if(filled_!=n_) return false;
-        observe();
-        for(std::size_t i=0;i<3*n_/4;++i) samples_[i]=samples_[i+n_/4];
+        bool found=false;
+        if(pending_) {
+            if(bin_==kGrid)vote();
+            // Count even quiet windows, exactly as the original batch.
+            if(++windows_==kWindows) {
+                found=select(centerHz);
+                windows_=good_=0;
+                for(auto& c:candidates_) c=Candidate{};
+            }
+        }
+        // The previous frozen window has completed. Only now overwrite
+        // weighted_: newly arriving samples never change its evidence.
+        prepare();
+        for(std::size_t i=0;i<3*n_/4;++i) samples_[i]=samples_[i+hop_];
         filled_=3*n_/4;
-        if(++windows_!=kWindows) return false;
-        const bool found=select(centerHz);
-        windows_=good_=0;
-        for(auto& c:candidates_) c=Candidate{};
         return found;
     }
 private:
@@ -54,29 +85,33 @@ private:
         uint16_t tones=0;
         uint8_t count=0, low=0, high=0;
     };
-    void observe() {
+    void prepare() {
         int32_t sum=0;
         for(std::size_t i=0;i<n_;++i) sum+=samples_[i];
         const float mean=float(sum)/float(n_);
-        float energy=0;
+        energy_=0.0f;
         for(std::size_t i=0;i<n_;++i) {
             const float x=(float(samples_[i])-mean)*window_[i];
             weighted_[i]=x;
-            energy+=x*x;
+            energy_+=x*x;
         }
-        if(!(energy>float(n_))) return;
-        int best=0;
-        for(int k=0;k<kGrid;++k) {
-            float a=0,b=0;
-            const float c=coeff_[k];
-            for(std::size_t i=0;i<n_;++i) {
-                const float q=weighted_[i]+c*a-b;
-                b=a;a=q;
-            }
-            const float p=a*a+b*b-c*a*b;
-            power_[k]=p>0.0f?p:0.0f;
-            if(power_[k]>power_[best]) best=k;
+        bin_=best_=credit_=0;
+        pending_=true;
+    }
+    void analyseBin(int k) {
+        float a=0,b=0;
+        const float c=coeff_[k];
+        for(std::size_t i=0;i<n_;++i) {
+            const float q=weighted_[i]+c*a-b;
+            b=a;a=q;
         }
+        const float p=a*a+b*b-c*a*b;
+        power_[k]=p>0.0f?p:0.0f;
+        if(power_[k]>power_[best_])best_=k;
+    }
+    void vote() {
+        const int best=best_;
+        const float energy=energy_;
         // Edge peaks cannot be interpolated. A large concentration in
         // a single tone is needed before a window can vote.
         if(best==0||best==kGrid-1||power_[best]<0.29f*float(n_)*energy) return;
@@ -133,7 +168,11 @@ private:
         return true;
     }
     float nominal_=0.0f,spacing_=0.0f;
-    std::size_t n_=0,filled_=0;
+    std::size_t n_=0,filled_=0,hop_=0;
+    float energy_=0.0f;
+    int bin_=0,best_=0,credit_=0,lastBins_=0;
+    int binsPerSample_=0,binsRemainder_=0;
+    bool pending_=false;
     unsigned windows_=0,good_=0;
     float coeff_[kGrid]{},power_[kGrid]{},window_[384]{},weighted_[384]{};
     int16_t samples_[384]{};

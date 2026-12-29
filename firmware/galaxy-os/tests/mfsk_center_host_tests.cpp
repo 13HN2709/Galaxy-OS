@@ -40,6 +40,10 @@ static void check(Mode mode,uint32_t rate,double offset,unsigned phase) {
         if(!found) {
             if(!search.push(a.wave[i],hz)) { assert(hz==-123);continue; }
             found=1;
+            // The first complete vote batch ends one hop later than the
+            // old synchronous window, and all later batches stay aligned.
+            assert(i-first+1>=a.n+CenterSearch::kWindows*(a.n/4));
+            assert((i-first+1-a.n)%(CenterSearch::kWindows*(a.n/4))==0);
             const float err=std::fabs(hz-(1500.0f+float(offset)*toneSpacing(mode)))/toneSpacing(mode);
             if(err>0.08f||i-first>=100*a.n) std::fprintf(stderr,"center error %f mode %d offset %f phase %u found %f\n",err,int(mode),offset,phase,hz);
             assert(err<=0.08f&&i-first<100*a.n);
@@ -93,7 +97,57 @@ static void reject(Mode mode,uint32_t rate) {
     assert(!s.configure(mode,NAN,rate));
     for(unsigned i=0;i<1000;++i) assert(!s.push(32767,hz));
 }
+static void checkWorkBudget(Mode mode,uint32_t rate) {
+    const auto n=samplesPerSymbol(mode,rate),hop=n/4;
+    const unsigned limit=unsigned((CenterSearch::kGrid+hop-1)/hop);
+    const float nominal=mode==Mode::Mfsk64&&rate==4000?1200.0f:1500.0f;
+    CenterSearch search;assert(search.configure(mode,nominal,rate));float hz=-123;
+    // Alternating high-energy samples cannot vote a valid MFSK lattice.
+    // The first complete window freezes its data; subsequent exactly
+    // hop samples account for each of the 171 bins once, without bursts.
+    for(std::size_t i=0;i<n;++i) {
+        assert(!search.push(i%2?10000:-10000,hz));
+        assert(search.lastGridBins()==0);
+    }
+    unsigned total=0,maxBins=0;
+    for(unsigned window=0;window<CenterSearch::kWindows*2;++window) {
+        unsigned bins=0;
+        for(std::size_t i=0;i<hop;++i) {
+            assert(!search.push(i%2?10000:-10000,hz));
+            const auto used=search.lastGridBins();
+            assert(used<=limit&&used*n<=768);
+            bins+=used;maxBins=std::max(maxBins,used);
+        }
+        assert(bins==CenterSearch::kGrid);
+        total+=bins;
+    }
+    assert(total==2*CenterSearch::kWindows*CenterSearch::kGrid);
+    // Reset while a frozen window is only partly evaluated. No stale
+    // weighted samples, bins, votes or credit may escape the reset.
+    for(std::size_t i=0;i<hop/2;++i)assert(!search.push(i%2?10000:-10000,hz));
+    assert(search.lastGridBins()>0);
+    search.reset();
+    for(std::size_t i=0;i<n+hop*2;++i) {
+        assert(!search.push(0,hz));assert(search.lastGridBins()==0);
+    }
+    assert(hz==-123);
+    // Reconfigure from mid-search also resets all pending geometry.
+    assert(search.configure(mode,nominal,rate));
+    for(std::size_t i=0;i<n;++i) {
+        assert(!search.push(i%2?10000:-10000,hz));
+        assert(search.lastGridBins()==0);
+    }
+    for(std::size_t i=0;i<hop/2;++i)assert(!search.push(i%2?10000:-10000,hz));
+    assert(!search.configure(mode,NAN,rate));
+    for(std::size_t i=0;i<n+hop;++i) {
+        assert(!search.push(32767,hz));assert(search.lastGridBins()==0);
+    }
+    assert(hz==-123);
+    std::printf("MFSK center budget: %zu samples/window, max %u bins / %zu recurrences per push\n",n,maxBins,n*maxBins);
+}
 int main() {
+    for(auto mode:{Mode::Mfsk16,Mode::Mfsk32,Mode::Mfsk64})
+        for(uint32_t rate:{4000u,6000u})checkWorkBudget(mode,rate);
     unsigned cases=0;
     for(auto mode:{Mode::Mfsk16,Mode::Mfsk32,Mode::Mfsk64}) {
         const uint32_t rate=mode==Mode::Mfsk64?6000:4000;
