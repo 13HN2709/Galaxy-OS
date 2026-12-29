@@ -11,6 +11,7 @@
 #include <array>
 #include <limits>
 #include <cmath>
+#include "MfskFldigiReferenceFixture.h"
 using namespace mfsk;
 using Quad=std::array<SoftBit,4>;
 static uint32_t rng=0x5ca1ab1e;
@@ -90,7 +91,7 @@ static void checkPipeline(Mode mode,uint32_t rate,bool fades) {
   EncoderFixture enc; TxInterleaveFixture tx; ToneBank bank;
   Bitstream rx;
   assert(bank.configure(mode,1500.0f,rate));
-  static constexpr unsigned toneLabel[16]={0,1,3,2,6,7,5,4,12,13,15,14,10,11,9,8};
+  static constexpr unsigned toneLabel[16]={0,1,3,2,7,6,4,5,15,14,12,13,8,9,11,10};
   std::vector<int16_t> audio(bank.symbolSamples());
   unsigned out=0, sym=0;
   double phase=0.1;
@@ -226,7 +227,7 @@ static void checkTextPipeline(Mode mode,uint32_t rate,bool fades) {
   EncoderFixture enc; TxInterleaveFixture tx;
   ToneBank bank; Bitstream fec; VaricodeRx text;
   assert(bank.configure(mode,1500.0f,rate));
-  static constexpr unsigned toneLabel[16]={0,1,3,2,6,7,5,4,12,13,15,14,10,11,9,8};
+  static constexpr unsigned toneLabel[16]={0,1,3,2,7,6,4,5,15,14,12,13,8,9,11,10};
   std::vector<int16_t> audio(bank.symbolSamples());
   std::vector<uint8_t> actual;
   double phase=0.1;
@@ -281,7 +282,7 @@ static void checkAcquiredText(Mode mode,uint32_t rate,double shift,bool unknownC
   else assert(timing.configure(mode,1500.0f,rate,tracking));
   const auto samples=samplesPerSymbol(mode,rate);
   const unsigned skip=unsigned(5*samples+samples/3+1);
-  static constexpr unsigned toneLabel[16]={0,1,3,2,6,7,5,4,12,13,15,14,10,11,9,8};
+  static constexpr unsigned toneLabel[16]={0,1,3,2,7,6,4,5,15,14,12,13,8,9,11,10};
   std::vector<uint8_t> actual;
   double phase=0.1;
   unsigned index=0,locks=0,losses=0;
@@ -328,6 +329,62 @@ static void checkAcquiredText(Mode mode,uint32_t rate,double shift,bool unknownC
   std::printf("MFSK acquired %.3f baud: %zu exact suffix octets, fractional midstream start, offset %.2f tones (%s center%s)\n",double(toneSpacing(mode)),expected.size(),shift,unknownCenter?"automatic":"configured",tracking?", tracking":"");
 }
 
+
+// Unlike the earlier self-consistent synthetic encoder fixtures, these tone
+// traces come from PCM rendered by pinned upstream modem components; neither
+// TX Gray mapping nor FEC is computed by this test. Audio is rendered locally
+// from the independent measured indices, without a network dependency.
+static void checkFldigiReference(Mode mode,uint32_t rate,float shift) {
+  const char* trace=mode==Mode::Mfsk64?mfsk_reference::kToneTrace64:mfsk_reference::kToneTrace16And32;
+  CenterSearch search; SymbolTiming timing; Bitstream fec; VaricodeRx parser;
+  assert(search.configure(mode,1500.0f,rate));
+  bool centerFound=false;
+  unsigned locks=0,losses=0,erasures=0;
+  std::string text;
+  const auto n=samplesPerSymbol(mode,rate);
+  double phase=0.37;
+  float center=0;
+  const double actualCenter=1500.0+shift*toneSpacing(mode);
+  for(unsigned sym=0;trace[sym];++sym) {
+    const char digit=trace[sym];
+    const unsigned tone=digit<='9'?digit-'0':digit-'a'+10;
+    assert(tone<16);
+    const double frequency=actualCenter+(double(tone)-7.5)*toneSpacing(mode);
+    for(size_t j=0;j<n;++j) {
+      phase+=6.283185307179586*frequency/rate;
+      if(phase>=6.283185307179586)phase-=6.283185307179586;
+      const int16_t sample=int16_t(std::lround(12000.0*std::cos(phase)+int(random32()%401)-200));
+      if(!centerFound) {
+        if(search.push(sample,center)) {
+          assert(std::fabs(center-actualCenter)<0.1*toneSpacing(mode));
+          centerFound=true;assert(timing.configure(mode,center,rate,true));
+        }
+        continue;
+      }
+      SymbolMetrics met;
+      const auto event=timing.push(sample,met);
+      if(event==TimingEvent::Acquired){++locks;fec.reset();parser.reset();}
+      else if(event==TimingEvent::Lost){++losses;fec.reset();parser.reset();centerFound=false;search.reset();}
+      else if(event==TimingEvent::Symbol||event==TimingEvent::Erasure) {
+        SoftBit q[4]{};
+        if(event==TimingEvent::Symbol)for(unsigned k=0;k<4;++k)q[k]=quantizeSoft(met.soft[k]);
+        else ++erasures;
+        bool bits[2]{};
+        const auto count=fec.push(q,bits);
+        for(unsigned k=0;k<count;++k){const auto e=parser.push(bits[k]);if(isOctet(e))text+=char(e.byte);}
+      }
+    }
+  }
+  // Carrier-only zero flush can trigger Lost after the complete message.
+  const std::string expected=mfsk_reference::kExpectedTail;
+  const auto pos=text.find(expected);
+  assert(locks==1&&losses<=1&&erasures==0&&pos!=std::string::npos);
+  assert(text.size()-pos-expected.size()<=3); // only CR/EOT/CR after payload
+  for(size_t i=pos+expected.size();i<text.size();++i)assert(text[i]=='\r'||text[i]=='\x04');
+  std::printf("Fldigi independently measured tone trace: %.3f baud, %+0.2f tones, %zu exact tail octets\n",
+              double(toneSpacing(mode)),double(shift),expected.size());
+}
+
 int main() {
   assert(quantizeSoft(1.0f)==127&&quantizeSoft(-1.0f)==-127);
   assert(quantizeSoft(0.0f)==0&&quantizeSoft(std::numeric_limits<float>::quiet_NaN())==0);
@@ -354,6 +411,11 @@ int main() {
     checkAcquiredText(Mode::Mfsk16,4000,shift,true,true);
     checkAcquiredText(Mode::Mfsk32,4000,shift,true,true);
     checkAcquiredText(Mode::Mfsk64,6000,shift,true,true);
+  }
+  for(float shift:{0.0f,-1.37f,1.63f}) {
+    checkFldigiReference(Mode::Mfsk16,4000,shift);
+    checkFldigiReference(Mode::Mfsk32,4000,shift);
+    checkFldigiReference(Mode::Mfsk64,6000,shift);
   }
   std::printf("MFSK soft-bit chain: 482 delay symbols, 4049 noisy FEC bits, 6 x 1024 audio-to-bit fixtures (3 modes, clean/4 symbol erasure); bitstream=%zu B\n",sizeof(Bitstream));
 }

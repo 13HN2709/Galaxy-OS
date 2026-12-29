@@ -1,0 +1,49 @@
+#pragma once
+// Tone indices measured from PCM generated using the independently pinned
+// Fldigi MFSK encoder, interleaver, Varicode and sendsymbol implementation.
+// Original test text, no upstream implementation or recording included.
+// Provenance and reproducibility: docs/MFSK_RX_ROADMAP.md.
+// 16/32 share the same 107-bit preamble and tone-index sequence;
+// 64 uses the separately measured 180-bit preamble sequence.
+namespace mfsk_reference {
+inline constexpr char kToneTrace16And32[] =
+    "000000000000000000f000f0ff0f8ff88f88708cbc73c370d06b0394542cae2c4f7dc96fcd077b6be6f6ce076efd6454f622"
+    "a2c1a790c01edfb17bdcf1b2a4879a0ad84f45ef06b88ce20cb0230f2fd339fd481077e35cb4d15dbaafbf40819c3734b261"
+    "f4d20f6fdaec320c04ed8d1be36abcef63b1cb1c4db6a771918ec0bb2588941ffdf64e285656658eb8fcf899fd2e1154f7c4"
+    "8569a3564804cf359c847ebdb5dddbce04addeb4a53367c3736f620e44ca9982023e3e8dfce33f86ca8a92f39cadda73960b"
+    "cdab927b32efd58360445e22fab7d950eaa53faf850d272f04a3294452cbe3c4f7dc96fcd077b6be6f6ce076efd6454f622a"
+    "2c1a790c01edfb17bdcf1b2a4879a0ad84f45ef06b88ce20cb0230f2fd339fd481077e35cb4d15dbaafbf40819c3734b261f"
+    "4d20f6fdaec320c04ed8d1be36abcef63b1cb1c4db6a771918ec0bb2588941ffdf64e285656658eb8fcf899fd2e1154f7c48"
+    "569a3564804cf359c847ebdb5dddbce04addeb4a53367c3736f620e44ca9982023e3e8dfce33f86ca8a92f39cadda73960bc"
+    "dab927b32efd58360445e22fab7d950eaa53faf850d272f04a3294452cbe3c4f7dc96fcd077b6be6f6ce076efd6454f622a2"
+    "c1a790c01edfb17bdcf1b2a4879a0ad84f45ef06b88ce20cb0230f2fd339fd481077e35cb4d15dbaafbf40819c3734b261f4"
+    "d20f6fdaec320c04ed8d1be36abcef63b1cb1c4db6a771918ec0bb2588941ffdf64e285656658eb8fcf899fd2e1154f7c485"
+    "69a3564804cf359c847ebdb5dddbce04addeb4a53367c3736f620e44ca9982023e3e8dfce33f86ca8a92f39cadda73960bcd"
+    "ab927b32efd58360445e22fab7d950155530a07582a7d704d4963be6b468c420df3265f7bbf80aa78a700380898c65abb883"
+    "ed297e7c1aa1e3fc1daaf7664cb38e188b0a44fd37a9ade30cb0220f2fd339fd4810771c53bbde5dbaafc730f2e7347f4227"
+    "63a4d9f075bb8d9be4cd93bb76edddb5c5c379fdbf1ab0a408025f9018e09aa7be40a324ee429c5d817c68c6a5cf64c4835c"
+    "de84e72240fcea5408bb12e0a4c4ffcb82936721437321130113302010001100100000000000000000000"
+    ;
+inline constexpr char kToneTrace64[] =
+    "000000000000000000000000000000f000f0ff0f8ff88f88708cbc73c370d06b0394542cae2c4f7dc96fcd077b6be6f6ce07"
+    "6efd6454f622a2c1a790c01edfb17bdcf1b2a4879a0ad84f45ef06b88ce20cb0230f2fd339fd481077e35cb4d15dbaafbf40"
+    "819c3734b261f4d20f6fdaec320c04ed8d1be36abcef63b1cb1c4db6a771918ec0bb2588941ffdf64e285656658eb8fcf899"
+    "fd2e1154f7c48569a3564804cf359c847ebdb5dddbce04addeb4a53367c3736f620e44ca9982023e3e8dfce33f86ca8a92f3"
+    "9cadda73960bcdab927b32efd58360445e22fab7d950eaa53faf850d272f04a3294452cbe3c4f7dc96fcd077b6be6f6ce076"
+    "efd6454f622a2c1a790c01edfb17bdcf1b2a4879a0ad84f45ef06b88ce20cb0230f2fd339fd481077e35cb4d15dbaafbf408"
+    "19c3734b261f4d20f6fdaec320c04ed8d1be36abcef63b1cb1c4db6a771918ec0bb2588941ffdf64e285656658eb8fcf899f"
+    "d2e1154f7c48569a3564804cf359c847ebdb5dddbce04addeb4a53367c3736f620e44ca9982023e3e8dfce33f86ca8a92f39"
+    "cadda73960bcdab927b32efd58360445e22fab7d950eaa53faf850d272f04a3294452cbe3c4f7dc96fcd077b6be6f6ce076e"
+    "fd6454f622a2c1a790c01edfb17bdcf1b2a4879a0ad84f45ef06b88ce20cb0230f2fd339fd481077e35cb4d15dbaafbf4081"
+    "9c3734b261f4d20f6fdaec320c04ed8d1be36abcef63b1cb1c4db6a771918ec0bb2588941ffdf64e285656658eb8fcf899fd"
+    "2e1154f7c48569a3564804cf359c847ebdb5dddbce04addeb4a53367c3736f620e44ca9982023e3e8dfce33f86ca8a92f39c"
+    "adda73960bcdab927b32efd58360445e22fab7d950155530a07582a7d704d4963be6b468c420df3265f7bbf80aa78a700380"
+    "898c65abb883ed297e7c1aa1e3fc1daaf7664cb38e188b0a44fd37a9ade30cb0220f2fd339fd4810771c53bbde5dbaafc730"
+    "f2e7347f422763a4d9f075bb8d9be4cd93bb76edddb5c5c379fdbf1ab0a408025f9018e09aa7be40a324ee429c5d817c68c6"
+    "a5cf64c4835cde84e72240fcea5408bb12e0a4c4ffcb82936721437321130113302010001100100000000000000000000000"
+    "0000000000000000000000000000000000"
+    ;
+inline constexpr char kExpectedTail[] =
+    "The blue receiver listens to numbers 1234567890 and letters ABCDEFGHIJKLMNOPQRSTUVWXYZ. The little radio watches the quiet night sky. "
+    "GALAXY OS REFERENCE CHECK 1234567890. The receiver heard this exact sentence. END OF TEST.";
+} // namespace mfsk_reference

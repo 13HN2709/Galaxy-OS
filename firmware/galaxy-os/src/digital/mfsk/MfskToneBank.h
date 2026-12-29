@@ -24,9 +24,10 @@ constexpr std::size_t samplesPerSymbol(Mode mode, uint32_t sampleHz=kSampleHz) {
 constexpr float toneSpacing(Mode mode) {
   return samplesPerSymbol(mode) ? float(kSampleHz) / float(samplesPerSymbol(mode)) : 0.0f;
 }
-// Gray labeling is part of the modem protocol, not the receiver's algorithm.
+// Fldigi MFSK wire convention: transmit uses cumulative XOR (inverse Gray);
+// receive uses adjacent XOR. Do not substitute the generic binary-to-Gray TX convention.
 constexpr uint8_t grayDecode(uint8_t tone) {
-  return static_cast<uint8_t>((tone ^ (tone >> 1) ^ (tone >> 2) ^ (tone >> 3)) & 15u);
+  return static_cast<uint8_t>((tone ^ (tone >> 1)) & 15u);
 }
 constexpr float toneFrequency(Mode mode, float centerHz, std::size_t index) {
   return centerHz + (float(index) - 7.5f) * toneSpacing(mode);

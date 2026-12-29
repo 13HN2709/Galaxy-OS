@@ -31,8 +31,8 @@ static void checkWord(const SymbolMetrics& m,uint8_t tone,uint8_t word) {
   assert(m.valid && m.bestTone==tone && m.grayWord==word);
   for(size_t i=0;i<kBits;++i) assert((m.soft[i]>0.0f)==bool(word&(1u<<(3u-i))));
 }
-// The transmitted binary label -> Gray-coded tone mapping is calculated
-// independently from the reference protocol: g = value XOR (value >> 1).
+// Independently checked Fldigi TX word-to-tone ordering (cumulative XOR).
+static constexpr uint8_t toneLabel[16]={0,1,3,2,7,6,4,5,15,14,12,13,8,9,11,10};
 int main() {
   ToneBank bank;
   std::array<int16_t,384> data{};
@@ -51,7 +51,7 @@ int main() {
     assert(bank.configure(mode,kCenter,rate));
     const auto n=bank.symbolSamples();
     for(unsigned word=0;word<16;++word) {
-      const auto tone=static_cast<uint8_t>(word^(word>>1));
+      const auto tone=toneLabel[word];
       for(double phase:{0.0,0.7,1.9,3.8}) {
         signal(data,mode,tone,kCenter,0,phase,1200,2048,0,0x5a5a1234u,rate);
         const auto m=bank.analyse(data.data(),n);
