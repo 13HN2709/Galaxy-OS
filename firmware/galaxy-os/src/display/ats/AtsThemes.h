@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include "AtsLayoutCatalog.h"
 namespace AtsLayouts {
 typedef struct __attribute__ ((packed))
 {
@@ -645,4 +646,22 @@ inline constexpr ColorTheme PHYS1CS_LAYOUT_THEME = {
 
 
 inline const ColorTheme& themeAt(uint8_t idx){return themes[idx<11?idx:0];}
+// Default Rocky DX palette only. Other selected themes still work;
+// no global palette or persisted theme IDs are changed.
+inline constexpr ColorTheme ROCKY_DX_THEME=[]() constexpr {
+  ColorTheme t=PHYS1CS_LAYOUT_THEME;
+  t.name="Rocky DX";
+  t.bg=0x0863; t.text=0xFFFF; t.freq_text=0xFFFF;
+  t.text_muted=0xBDF7; t.funit_text=0xBDF7; t.rds_text=0xBDF7;
+  t.box_bg=0x10C6; t.box_border=0x249C; t.box_text=0xEFFF;
+  t.mode_text=0x35BF; t.mode_border=0x35BF;
+  t.smeter_bar=0x35BF; t.smeter_bar_plus=0x7FDF;
+  t.smeter_bar_empty=0x21A9; t.scale_line=0x4B52; t.scale_pointer=0x35BF;
+  return t;
+}();
+inline const ColorTheme& layoutTheme(uint8_t layout,uint8_t index){
+  if(layout==Phys1cs)return PHYS1CS_LAYOUT_THEME;
+  if(layout==RockyDx && index==0)return ROCKY_DX_THEME;
+  return themeAt(index);
+}
 }

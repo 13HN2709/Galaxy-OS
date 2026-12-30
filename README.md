@@ -95,6 +95,7 @@ Von vertrauten Analog- und Digitalanzeigen über besonders gut lesbare Frequenzz
 | Neon Bars | Farbige Balken aus der gemessenen Audio-FFT |
 | Phys1cs | Großschrift, sieben Bedienbereiche; Standard bei Neuinstallationen |
 | Robo Rocky Waterfall | Echtzeit-Audio-Wasserfall mit großer Frequenz und RDS |
+| Rocky DX (Dev) | Große Frequenz, Statusfelder, RDS/EiBi, RSSI/SNR und Bandlineal |
 
 Elf auswählbare Farbthemen bieten weitere Gestaltungsmöglichkeiten. Das Phys1cs-Layout behält seine charakteristische eigene Farbgestaltung. DAB Style ist ein **Anzeige-Design für FM**, kein DAB+-Empfang; TEF6686 ist ebenfalls ein Designname und kein anderer eingebauter Tuner.
 

@@ -174,7 +174,8 @@ static const MenuChoice kLayoutChoices[] = {{GalaxyLocale::MenuText::Back,255,fa
   {"DAB",8,false},
   {"Neon Bars",9,false},
   {"phys1cs",10,false},
-  {"Robo Rocky Waterfall",11,false}
+  {"Robo Rocky Waterfall",11,false},
+  {"Rocky DX",AtsLayouts::RockyDx,false}
 };
 static const MenuChoice kThemeChoices[] = {{GalaxyLocale::MenuText::Back,255,false},
   {"Default",0,false},

@@ -30,6 +30,11 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -pedantic firmware/galaxy-os/tests/menu_model_host_tests.cpp -o "$RUNNER_TEMP/menu-model-tests"
           "$RUNNER_TEMP/menu-model-tests"
 
+      - name: Validate Rocky DX read-only layout model and geometry (host only)
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic firmware/galaxy-os/tests/rocky_dx_model_host_test.cpp -o "$RUNNER_TEMP/rocky-dx-host"
+          "$RUNNER_TEMP/rocky-dx-host"
+
       - name: Check Physics last-digit configured tuning step
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -pedantic firmware/galaxy-os/tests/phys_tuning_host_tests.cpp -o "$RUNNER_TEMP/phys-tuning-host"

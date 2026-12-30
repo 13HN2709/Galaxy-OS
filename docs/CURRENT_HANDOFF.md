@@ -1014,3 +1014,9 @@ Die verbindliche, konsolidierte Arbeitsübergabe liegt in `docs/NEXT_SESSION_HAN
 - [x] Zentrale ClockService-Fallback-Integration unabhängig vom Layout und RDS-Anzeigeoption. Nur stabiler FM-Empfang mit gültigem PI und zwei aufeinanderfolgenden Minuten derselben Abstimmung (59–61 s, keine alte FIFO-/Displayzeit); Uhr läuft nach Bandwechsel weiter. NTP und gesetzte manuelle Uhr haben Vorrang. Kleine RDS-only-Korrekturen frühestens nach fünf Minuten und außerhalb von Decoder-/Menü-/Scan-Sessions; keine Retune-Automatik. [Details](RDS_UTC_CLOCK.md).
 - [x] Vorhandenes globales UTC-OK-Popup mit Uhrzeit und "(RDS)" beim erstmaligen UTC-Erhalt; keine Layout-/DSP-/Audio-/Recovery-/Bootloader-Änderung. Reine Zeitquelle für bestehende UTC-Anzeigen und bereits UTC-abhängige Decoder, keine Aufhebung anderer WLAN-Anforderungen.
 - [ ] Automatisch ausgelöste Dev-CI mit neuem Hosttest, vier Sprach-BINs und realen Geräteprüfungen. Nicht manuell starten, nicht flashen; tatsächliche Taktgenauigkeit, UKW-Sender und JS8-Empfang nicht als bestätigt ausgeben. Main/v1.2 unverändert. Die frühere reine README-Freigabe darf nicht zum Überschreiben des neuen Firmware-Dev-Standes auf Main führen.
+
+
+## 30.12.2026 – Rocky DX auf 13HN2709/Galaxy-OS
+- [x] RDS-UTC #2 erfolgreich: 293 Hostchecks, vier BINs mit Prüfsummen, Commit e8af57363ed6ae6d4bc0b7f61575119efd8bf284, Tag galaxy-os-13hn2709-build-2. Geräteprüfung offen.
+- [x] Nutzer bestätigte anschließend neues optionales 13. Layout Rocky DX, ID 12, bestehende Layouts/Phys1cs-Standard unverändert. [Layoutdetails, Quellpfade und Testplan](ROCKY_DX_LAYOUT.md). Dev-Basis 7e910add; Main e2b67a bleibt unverändert.
+- [ ] CI-Ergebnis und echte Anzeige am Mini prüfen. Keine manuelle Action, kein Flash durch Assistent. Weitere Arbeit an EiBi/DX-Karte separat absprechen.

@@ -298,7 +298,7 @@ int main() {
   assert(currentChoiceIndex(kAgcPage, 25, true) != currentChoiceIndex(kAgcPage, 25, false));
   assert(choiceList(kSoftMutePage).count == 5 && choiceList(kSoftMutePage).choices[4].value == 12);
   // Original eleven stable ATS IDs plus additive live test layout.
-  static_assert(AtsLayouts::LiveWaterfallTest==11,"Layout IDs remain compatible");
+  static_assert(AtsLayouts::LiveWaterfallTest==11 && AtsLayouts::RockyDx==12 && AtsLayouts::kCount==13,"Layout IDs remain compatible");
   static_assert(quickMenuItemCount(false)==7&&quickMenuItemCount(true)==8,"Only live waterfall adds a quick action");
   assert(strcmp(quickMenuLabel(false,6),"BACK")==0&&strcmp(quickMenuLabel(true,6),"WASSERFALL")==0&&strcmp(quickMenuLabel(true,7),"BACK")==0);
   for(uint8_t i=0;i<kLiveWaterfallClockCount;++i)assert(liveWaterfallClockIndex(kLiveWaterfallClockChoices[i])==i);
@@ -341,6 +341,7 @@ int main() {
   const auto commonLayouts=choiceList(kDirectLayoutPage);
   assert(commonLayouts.count==AtsLayouts::kCount+1);
   assert(strcmp(commonLayouts.choices[AtsLayouts::LiveWaterfallTest+1].label,"Robo Rocky Waterfall")==0);
+  assert(strcmp(commonLayouts.choices[AtsLayouts::RockyDx+1].label,"Rocky DX")==0);
   for(uint8_t id=0;id<AtsLayouts::kCount;++id) {
     assert(currentChoiceIndex(kDirectLayoutPage,id)==id+1);
     assert(commonLayouts.choices[id+1].value==id&&!commonLayouts.choices[id+1].alternate);

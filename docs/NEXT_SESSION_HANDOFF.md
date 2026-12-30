@@ -1307,3 +1307,10 @@ Keine Decoderänderungen. ATS Mini Dev bleibt read-only. Keine Actions, Builds, 
 ## Lokaler zusätzlicher UI-Ausgabetest – #247 (29.12.2026)
 - [x] #247 CI und vier App-BINs vollständig verifiziert. ATS Mini zeigt UTC OK und JS8 NORMAL / JSC bereit, noch 0 Frames. Zusätzlicher lokaler C++-Test der tatsächlichen `Js8Ui::draw`-Ausgabeverzweigung mit simulierten Statusdaten und Fontmetriken: vier Sprachversionen PASS, drei Kurzblöcke und 1530 vollständige ASCII-Bytes über 24 Seiten, UTF-8 und Displaygrenzen. [Testbericht](JS8_CHAT_UI_PC_TEST_2026-12-29.md). Kein Firmwarecode geändert oder Gerät angesprochen.
 - [ ] Reale RF-Nachricht / LCD-Darstellung, mehrteilige Nachrichtenzusammensetzung und logische Logfunktion separat prüfen.
+
+
+## Aktueller Stand 30.12.2026 (neues Repository)
+- [x] Arbeitsrepo jetzt **13HN2709/Galaxy-OS**, Dev `dev/first-build-preparation`, offizielle Main-Version v1.2 e2b67a188cde67489ad45ece8d5723f8b4a0bd9f. Die Angaben zum Repo oben sind historisch.
+- [x] RDS-UTC #2, 293 Hostprüfungen, vier Sprach-BINs inklusive Prüfsummen erfolgreich; Gerätetest offen.
+- [x] Rocky DX (13. Layout), Dev-Arbeitspaket nach #2 Nutzerfreigabe, siehe [ROCKY_DX_LAYOUT.md](ROCKY_DX_LAYOUT.md).
+- [ ] Automatische CI und reale Anzeige prüfen. Main nur nach ausdrücklich neuer Freigabe. Keine manuelle Actions, Builds, Flash oder Hardwaretests.

@@ -9,6 +9,8 @@
 #include "../../radio/RadioSnapshot.h"
 #include "AtsLayoutCatalog.h"
 #include "AtsLayoutState.h"
+#include "RockyDxModel.h"
+#include "../../menus/MenuModelCatalog.h"
 #include "../../audio/LiveWaterfallModel.h"
 #include "AtsThemes.h"
 #include "Phys1csFontData.h"
@@ -146,11 +148,12 @@ class Renderer {
 #include "Layout-MultiSpectrum.h"
 #include "Layout-Phys1cs.h"
 #include "Layout-LiveWaterfallTest.h"
+#include "Layout-RockyDX.h"
 public:
   Renderer(Canvas& canvas,const RadioSnapshot& state,const State& extra,uint8_t layout,uint8_t themeIndex,uint8_t cursor,
            bool ready,bool connected,const uint8_t* logo,size_t bytes,bool jpg,bool searching,
            const uint8_t* bins,bool binsAvailable,const char* eibi,const LiveWaterfall::History* live=nullptr)
-    :spr(canvas),snapshot(state),ui(extra),TH(effective(layout,state.modulation==RadioModulation::FM)==Phys1cs?PHYS1CS_LAYOUT_THEME:themeAt(themeIndex)),
+    :spr(canvas),snapshot(state),ui(extra),TH(layoutTheme(effective(layout,state.modulation==RadioModulation::FM),themeIndex)),
     radioReady(ready),wifiConnected(connected),logoData(logo),logoLength(bytes),logoIsJpg(jpg),logoSearching(searching),
     audioBins(bins),audioBinsAvailable(binsAvailable),liveWaterfall(live),
     band{state.bandName,state.modulation==RadioModulation::FM?state.bandMinimumKHz/10:state.bandMinimumKHz,
@@ -177,6 +180,7 @@ public:
       case NeonBars:drawLayoutMultiSpectrum();break;
       case Phys1cs:drawLayoutPhys1cs();break;
       case LiveWaterfallTest:drawLiveWaterfallTest();break;
+      case RockyDx:drawLayoutRockyDx();break;
       default:drawLayoutDefault();break;
     }
     spr.setTextSize(1.0f);spr.setTextDatum(TL_DATUM);spr.clearClipRect();
