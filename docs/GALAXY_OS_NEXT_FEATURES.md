@@ -148,3 +148,6 @@ Historischer Abgleich 24.12.: Andre erinnerte sich an den bereits besprochenen f
 
 - [x] CW-Tonlagenhilfe und Q/Timingampel getrennt implementiert; [Details](CW_RECEPTION_GUIDANCE.md). Reine Telemetrie, keine Änderungen der Morse-Logik.
 - [ ] Nutzer wünscht echtes [RTTY Auto-Tuning](RTTY_AUTO_TUNING_PLAN.md) mit Baud/Shift/Polarität und manueller Alternative; nachfolgendes separates, referenzgeprüftes Paket.
+
+- [x] RTTY relative Q-/Rahmenampel und sichtbare Mark/Space-Töne auf Dev; [AUTO-Hostqualifizierung](RTTY_AUTO_TUNING_PLAN.md) vorbereitet, AUTO noch nicht im Gerätemenü.
+- [ ] Hostdiagnose ehrlich auswerten, mehrere echte/gestörte Referenzen und Ressourcen prüfen, anschließend opt-in AUTO-Tuning integrieren. Manual/BFO-AUTO erhalten.

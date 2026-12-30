@@ -4,6 +4,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include "RttyDecoder.h"
+#include "RttyReceptionQuality.h"
 
 // Dedicated ATS 6 kHz RTTY acquisition. The existing shared 4 kHz capture
 // and all FTX engine/worker code remain unchanged.
@@ -23,6 +24,9 @@ public:
   const uint8_t* spectrumBins()const{return bins_;}
   bool signal()const{return signal_;}
   uint16_t audioLevel()const{return audioLevel_;}
+  uint8_t quality()const{return quality_;}
+  bool qualityFresh()const{return qualityFresh_;}
+  bool framingReady()const{return framingReady_;}
   float baud()const{return baud_;}
   uint8_t polarity()const{return polarity_;}
   float markHz()const{return mark_;}
@@ -40,7 +44,7 @@ private:
     float window[kWindow]{};
     size_t spectrumCount=0;
     float dc=2048.0f,devSum=0;
-    uint32_t devCount=0;
+    uint32_t devCount=0,telemetryBlocks=0;
     uint16_t level=0;
   };
   static void taskEntry(void* context);
@@ -56,7 +60,10 @@ private:
   uint8_t bins_[32]{};
   uint16_t audioLevel_=0;
   float baud_=45.45f,mark_=0,space_=0;
-  uint8_t polarity_=0;
+  uint8_t polarity_=0,quality_=0;
+  bool qualityFresh_=false,framingReady_=false;
+  RttyQuality::Freshness qualityFreshness_{};
+  void clearQualityLocked();
   void configureLocked(float baud);
   uint32_t lastUiMs_=0,lastToneMs_=0,lastSpectrumMs_=0;
 };

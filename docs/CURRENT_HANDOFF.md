@@ -1040,3 +1040,9 @@ Die verbindliche, konsolidierte Arbeitsübergabe liegt in `docs/NEXT_SESSION_HAN
 - [x] Nutzer hört CW klar, Decoder häufig einzelne E. [CW-Empfangshilfe](CW_RECEPTION_GUIDANCE.md) auf Dev: echte relative Tonqualität, beobachtete Tonlage und aktuelle Mark/Pausenlängen, Rot/Gelb/Grün nur bei konservativer frischer Timing-Evidenz (kein CRC-Textversprechen), BFO-Invaliderung nur UI, DSP-Entscheidungen unverändert, bisheriges Spektrum und Bedienung erhalten. Neuer CI-Hosttest vorbereitet.
 - [x] Nutzer RTTY-Foto 3607 kHz / 45,45 Bd / TXT 082 unlesbarer Text; vollständiges AUTO Baud/Shift/Polarität gewünscht, nicht bloß BFO. [RTTY-Auto-Tuning-Plan](RTTY_AUTO_TUNING_PLAN.md) dokumentiert, noch nicht implementiert.
 - [ ] #6 NAVTEX und nächster kombinierter CW-Dev-Build, vier Sprach-BINs und echter Gerätetest. FT8/FT4 unverändert, Main bleibt `e2b67a188cde67489ad45ece8d5723f8b4a0bd9f`. Keine manuelle CI/Flash/Testausführung.
+
+
+## 30.12.2026 – RTTY Anzeige / AUTO-Qualifizierung
+- [x] RTTY abgestufte relative Tonqualität, Tonpaar-/Rahmenampel, echte Mark/Space/Werte/Polarität und MHz-Einheit; keine Änderungen an bestehenden Entscheidungen oder Textausgabe, bestehendes Spektrum/Manual/BFO-AUTO bleiben. Grün = plausibel akzeptierte Rahmen (nicht Textgarantie). 
+- [x] Isolierter host-only AUTO-Profilklassifikator für zwei Baudraten × zwei Shiftweiten × zwei Polaritäten mit konservativer Ambiguitätsablehnung und unabhängigen synthetischen PCM-Referenzen vorbereitet. **Noch nicht in der Firmware aktiv**. [Plan und Qualifikationsregeln](RTTY_AUTO_TUNING_PLAN.md).
+- [ ] Pflicht-RTTY-Anzeigetest, AUTO-Hostdiagnose gesondert bewerten (nicht blockierend, nicht gelinkt), vier Sprach-BINs und echter Empfangstest. AUTO erst nach belastbarer unabhängiger Qualifizierung sowie CPU-/Speicherprüfung kontrolliert einbinden. FT8/FT4 und NAVTEX/CW-Empfangsalgorithmen unverändert, Main unverändert.

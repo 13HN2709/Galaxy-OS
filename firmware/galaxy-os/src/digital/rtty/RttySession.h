@@ -17,6 +17,8 @@ struct View {
   uint8_t polarity=0;
   float baud=45.45f,mark=0,space=0;
   uint16_t level=0;
+  uint8_t quality=0;
+  bool qualityFresh=false,framingReady=false;
   const char* text="";
   const uint8_t* bins=nullptr;
   const char* error="";
@@ -46,6 +48,7 @@ public:
     v.spectrum=decoderSpectrum_;v.signal=service.signal();v.busy=applyKind_!=ApplyKind::None||previewPending_;
     v.action=action_;v.preset=preset_;v.volume=radio.volume();v.frequency=radio.snapshot().frequencyKHz;
     v.bfo=radio.bfoOffsetHz();v.bfoAuto=bfoAuto_;v.baud=service.baud();v.polarity=service.polarity();v.mark=service.markHz();v.space=service.spaceHz();v.level=service.signal()?500:0;v.text=service.text();v.bins=service.spectrumBins();v.error=error_;
+    v.quality=service.quality();v.qualityFresh=service.qualityFresh();v.framingReady=service.framingReady();
     return v;
   }
   bool close(RadioCore& radio,RttyService& service){

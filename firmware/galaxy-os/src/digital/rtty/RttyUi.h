@@ -7,6 +7,35 @@
 #include "../../cw/CwMenuUi.h"
 #include "../../locale/DecoderText.h"
 namespace RttyUi {
+template<class Canvas> void drawHeader(Canvas& c,const RttySession::View& v){
+  constexpr uint16_t bg=0x0000,cyan=0x07FF;
+  char frequency[24],counter[16],mode[32],detail[64];
+  snprintf(frequency,sizeof(frequency),"%lu.%03lu",static_cast<unsigned long>(v.frequency/1000),static_cast<unsigned long>(v.frequency%1000));
+  c.setTextColor(0xFFFF,bg);c.setTextDatum(TL_DATUM);
+  const int fw=c.drawString(frequency,8,5,&lgfx::fonts::Orbitron_Light_24);
+  c.setFont(&lgfx::fonts::Font0);c.setTextColor(cyan,bg);
+  const int unitX=8+fw+4;const int unitW=c.textWidth("MHz");c.drawString("MHz",unitX,15);
+  const int left=unitX+unitW+5;
+  snprintf(counter,sizeof(counter),"TXT %03u",static_cast<unsigned>(v.text?strlen(v.text):0));
+  c.setFont(&lgfx::fonts::Font2);if(311-c.textWidth(counter)-left<65)c.setFont(&lgfx::fonts::Font0);
+  const int counterLeft=311-c.textWidth(counter);
+  c.setTextDatum(TR_DATUM);c.drawString(counter,311,1);
+  const auto reception=RttyQuality::reception(v.qualityFresh,v.signal,v.framingReady);
+  if(left+12<counterLeft)c.fillRect(left,3,9,9,RttyQuality::color(reception));
+  if(v.qualityFresh)snprintf(mode,sizeof(mode),"%.2f Bd Q%u",v.baud,static_cast<unsigned>(v.quality));
+  else snprintf(mode,sizeof(mode),"%.2f Bd Q--",v.baud);
+  c.setTextDatum(TL_DATUM);if(counterLeft>left+16)GalaxyLocale::Font::drawFit(c,mode,left+13,1,counterLeft-left-15,&lgfx::fonts::Font2);
+  if(v.qualityFresh&&v.signal&&v.mark>0&&v.space>0)snprintf(detail,sizeof(detail),"M%.0f S%.0f %s",v.mark,v.space,v.polarity?"REV":"NOR");
+  else snprintf(detail,sizeof(detail),"M-- S-- %s",v.polarity?"REV":"NOR");
+  if(left<311)GalaxyLocale::Font::drawFit(c,detail,left,17,311-left,&lgfx::fonts::Font2);
+}
+template<class Canvas> void drawQualityMeter(Canvas& c,const RttySession::View& v){
+  c.fillRect(8,34,304,12,0);c.drawRect(8,34,304,12,0x001F);
+  c.fillRect(9,35,302,10,0x2104);
+  const unsigned q=v.qualityFresh?v.quality:0;
+  const int width=static_cast<int>(302u*(q>100?100:q)/100u);
+  if(width)c.fillRect(9,35,width,10,0x07FF);
+}
 template<class Canvas> void draw(Canvas& c,const RttySession::View& v){
   using namespace RttySession;
   if(v.stage!=Stage::Active){
@@ -16,8 +45,8 @@ template<class Canvas> void draw(Canvas& c,const RttySession::View& v){
     c.setTextColor(0xFFFF);GalaxyLocale::Font::drawFit(c,v.stage==Stage::Error?GalaxyLocale::DecoderText::error(v.error):v.stage==Stage::Starting?GalaxyLocale::DecoderText::WaitAudioWifi:GalaxyLocale::DecoderText::RestoreReceiver,160,78,288,&lgfx::fonts::Font2);
     c.setTextColor(0x07FF);GalaxyLocale::Font::drawFit(c,v.stage==Stage::Error?GalaxyLocale::DecoderText::RetryClose:GalaxyLocale::DecoderText::LongExit,160,144,288,&lgfx::fonts::Font2);return;
   }
-  char status[32];snprintf(status,sizeof(status),"%s  %.2f Bd",v.signal?"RTTY":GalaxyLocale::DecoderText::Search,v.baud);
-  CwPageLayout::draw(c,v.frequency,status,v.text,GalaxyLocale::DecoderText::WaitRtty,v.signal?500:0,500,v.spectrum?v.bins:nullptr,false,true,false);
+  CwPageLayout::draw(c,v.frequency,"",v.text,GalaxyLocale::DecoderText::WaitRtty,0,100,v.spectrum?v.bins:nullptr,false,false,false);
+  drawHeader(c,v);if(!v.spectrum)drawQualityMeter(c,v);
   c.setFont(&lgfx::fonts::FreeSansBold9pt7b);
   c.setTextDatum(TL_DATUM);
   c.setTextColor(0x07E0);

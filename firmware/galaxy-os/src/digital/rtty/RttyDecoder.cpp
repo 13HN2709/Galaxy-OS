@@ -60,7 +60,7 @@ void Decoder::reset()
   setTones(startLow);
   n = 0;
   lockHold = 0;
-  toneContrast_ = 0.0f;
+  toneContrast_ = toneBalance_ = 0.0f;validFrames_=0;framingStreak_=0;
   last = true;
   timer = 0;
   bit = -1;
@@ -109,6 +109,7 @@ void Decoder::searchTones()
   float a = at(bestHz), b = at(bestHz + shift);
   // Observe the existing candidate and noise estimate even before lock; never feed this into decisions.
   toneContrast_ = std::min(a, b) / noise;
+  toneBalance_ = std::min(a,b)/(std::max(a,b)+1.0f);
   if (sqrtf(a * b) < 6.0f * noise || a < 3.0f * noise || b < 3.0f * noise) return;
 
   float cur = at(low) * at(low + shift);
@@ -174,11 +175,14 @@ void Decoder::slice(bool mark)
   } else if (--timer <= 0) {
     timer = bitLen;
     if (bit == 0) {
-      if (mark) bit = -2;                              // A glitch, not a start bit
+      if (mark) {bit = -2;framingStreak_=0;}            // A glitch, not a start bit
     } else if (bit <= 5) {
       if (mark) shiftReg |= 1 << (bit - 1);
     } else {
-      if (mark && locked()) character(shiftReg);
+      if (mark && locked()) {
+        ++validFrames_;if(framingStreak_<255)++framingStreak_;
+        character(shiftReg);
+      } else framingStreak_=0;
       bit = -2;
     }
     bit++;

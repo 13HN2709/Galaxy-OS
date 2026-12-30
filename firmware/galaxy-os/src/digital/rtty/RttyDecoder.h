@@ -49,6 +49,9 @@ public:
   // Read-only observation of the last spectral search: weaker candidate tone power / estimated noise power.
   // Does not participate in lock, slicing or character decisions; caller holds its existing demodulator lock.
   float toneContrast() const { return toneContrast_; }
+  float toneBalance() const {return toneBalance_;}
+  uint32_t validFrames() const {return validFrames_;}
+  uint8_t framingStreak() const {return framingStreak_;}
   float lowHz() const { return low; }
   float markHz() const { return reverse ? low : low + shift; }
   float spaceHz() const { return reverse ? low + shift : low; }
@@ -80,7 +83,9 @@ private:
   float low;
   uint32_t n;
   int lockHold;                       // Samples the lock still holds
-  float toneContrast_=0.0f;          // Display telemetry only
+  float toneContrast_=0.0f,toneBalance_=0.0f; // Observation only
+  uint32_t validFrames_=0;
+  uint8_t framingStreak_=0;
   int bitLen = BIT;
   float startLow = 2125;
   int shift = DEFAULT_SHIFT_HZ;

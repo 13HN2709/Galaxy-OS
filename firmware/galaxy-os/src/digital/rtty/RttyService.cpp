@@ -67,7 +67,7 @@ void RttyService::decodedChar(void* c,char value){
 }
 void RttyService::consume(const int16_t* samples,size_t count){
   if(!active()||!lock_||xSemaphoreTake(lock_,0)!=pdTRUE)return;
-  auto& b=*buffers_;b.decoder.process(samples,count);
+  auto& b=*buffers_;b.decoder.process(samples,count);++b.telemetryBlocks;
   for(size_t i=0;i<count;++i){
     const float value=samples[i];
     if(spectrumEnabled_&&b.spectrumCount<kWindow)b.spectrum[b.spectrumCount++]=(value-b.dc)/2048.0f;
@@ -84,7 +84,7 @@ void RttyService::clearText(){
 void RttyService::resetDecoder(){
   if(!active()||!lock_)return;
   if(xSemaphoreTake(lock_,pdMS_TO_TICKS(20))!=pdTRUE)return;
-  buffers_->decoder.reset();buffers_->text[0]=shownText_[0]=0;mark_=space_=0;signal_=false;lastToneMs_=0;
+  buffers_->decoder.reset();buffers_->text[0]=shownText_[0]=0;mark_=space_=0;signal_=false;lastToneMs_=0;clearQualityLocked();
   xSemaphoreGive(lock_);
 }
 void RttyService::setSpectrum(bool enabled){
@@ -98,11 +98,17 @@ void RttyService::update(uint32_t now){
   const bool spectrumTick=spectrumEnabled_&&now-lastSpectrumMs_>=33;
   if(!updateText&&!spectrumTick)return;
   float frame[kWindow];bool spectrumReady=false;
-  if(xSemaphoreTake(lock_,0)!=pdTRUE)return;
+  if(xSemaphoreTake(lock_,0)!=pdTRUE){
+    if(updateText){qualityFresh_=qualityFreshness_.fresh(now);if(!qualityFresh_){quality_=0;framingReady_=false;}}
+    return;
+  }
   if(updateText){
     lastUiMs_=now;memcpy(shownText_,buffers_->text,sizeof(shownText_));
     signal_=buffers_->decoder.locked();mark_=signal_?buffers_->decoder.markHz():0;space_=signal_?buffers_->decoder.spaceHz():0;
     audioLevel_=buffers_->level;
+    auto& d=buffers_->decoder;qualityFreshness_.observe(buffers_->telemetryBlocks,d.validFrames(),now);
+    qualityFresh_=qualityFreshness_.fresh(now);quality_=qualityFresh_?RttyQuality::percent(d.toneContrast()):0;
+    framingReady_=signal_&&qualityFreshness_.framing(now,d.framingStreak());
   }
   if(spectrumTick&&buffers_->spectrumCount==kWindow){
     lastSpectrumMs_=now;
@@ -126,10 +132,14 @@ void RttyService::update(uint32_t now){
   }
 }
 
+void RttyService::clearQualityLocked(){
+  qualityFreshness_.reset(buffers_->telemetryBlocks,buffers_->decoder.validFrames());
+  quality_=0;qualityFresh_=framingReady_=false;
+}
 void RttyService::configureLocked(float baud){
   baud_=baud;const int shift=baud==50.0f?450:170;
   buffers_->decoder.configure(static_cast<int>(lroundf(kSampleRate/baud)),2125.0f,400.0f,static_cast<float>(kSampleRate/2-100-shift),shift);
-  buffers_->decoder.reset();buffers_->text[0]=shownText_[0]=0;signal_=false;mark_=space_=0;
+  buffers_->decoder.reset();buffers_->text[0]=shownText_[0]=0;signal_=false;mark_=space_=0;clearQualityLocked();
 }
 bool RttyService::setBaud(float baud){
   if((baud!=45.45f&&baud!=50.0f)||!active()||!lock_||xSemaphoreTake(lock_,pdMS_TO_TICKS(20))!=pdTRUE)return false;
@@ -138,6 +148,6 @@ bool RttyService::setBaud(float baud){
 bool RttyService::setPolarity(uint8_t polarity){
   if(polarity>1||!active()||!lock_||xSemaphoreTake(lock_,pdMS_TO_TICKS(20))!=pdTRUE)return false;
   polarity_=polarity;buffers_->decoder.setReverse(polarity==1);buffers_->decoder.reset();
-  buffers_->text[0]=shownText_[0]=0;signal_=false;mark_=space_=0;
+  buffers_->text[0]=shownText_[0]=0;signal_=false;mark_=space_=0;clearQualityLocked();
   xSemaphoreGive(lock_);return true;
 }

@@ -116,6 +116,23 @@ jobs:
             firmware/galaxy-os/src/cw/NewCWDecoder.cpp -o "$RUNNER_TEMP/cw-quality-host"
           "$RUNNER_TEMP/cw-quality-host"
 
+      - name: Verify RTTY reception quality presentation telemetry (host only)
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic \
+            firmware/galaxy-os/tests/rtty_reception_quality_host_test.cpp \
+            firmware/galaxy-os/src/digital/rtty/RttyDecoder.cpp -o "$RUNNER_TEMP/rtty-quality-host"
+          "$RUNNER_TEMP/rtty-quality-host"
+
+      # Experimental isolated AUTO classifier is not linked into firmware.
+      # Report qualification independently; do not block the manual RTTY UI build on research.
+      - name: Qualify isolated experimental RTTY AUTO frame profiles (host diagnostic, not firmware)
+        continue-on-error: true
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic \
+            firmware/galaxy-os/tests/rtty_auto_profile_host_test.cpp \
+            firmware/galaxy-os/src/digital/rtty/RttyDecoder.cpp -o "$RUNNER_TEMP/rtty-auto-host"
+          "$RUNNER_TEMP/rtty-auto-host"
+
       - name: Validate QTH presentation and independent timezone (host only)
         run: |
           g++ -std=c++17 -Wall -Wextra -Werror firmware/galaxy-os/tests/qth_timezone_host_test.cpp -o "$RUNNER_TEMP/qth_timezone_host"
