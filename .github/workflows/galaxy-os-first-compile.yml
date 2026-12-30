@@ -180,6 +180,9 @@ jobs:
       - name: Verify JS8 NORMAL raw RX against pinned official WAV (host only)
         run: bash firmware/galaxy-os/tests/run_js8_host_tests.sh
 
+      - name: Verify JS8 two-column diagnostics and chat geometry in four locales (host Canvas)
+        run: python3 tools/js8_chat_ui_pc_test.py
+
       - name: Verify RTTY pixel-width text wrapping (host only)
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic firmware/galaxy-os/tests/rtty_text_layout_host_tests.cpp -o "$RUNNER_TEMP/rtty-text-layout-host"

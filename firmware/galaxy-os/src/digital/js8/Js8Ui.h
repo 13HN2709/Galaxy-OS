@@ -1,5 +1,6 @@
 #pragma once
 #include "Js8Session.h"
+#include "Js8ReceptionDiagnostics.h"
 #include "../../cw/CwMenuUi.h"
 #include "../../locale/DecoderText.h"
 namespace Js8Ui {
@@ -58,7 +59,18 @@ template<class Canvas> void draw(Canvas& c,const Js8Session::View& v){
   c.drawRect(8,45,304,8,CwMenuUi::kBlue);c.fillRect(10,47,3*s.fillPercent,4,CwMenuUi::kCyan);
   c.drawFastHLine(8,56,304,CwMenuUi::kBlue);
   c.setFont(&lgfx::fonts::Font2);c.setTextDatum(TL_DATUM);c.setTextColor(CwMenuUi::kWhite);
-  if(!s.count){GalaxyLocale::Font::drawFit(c,GalaxyLocale::DecoderText::WaitJs8,8,75,304,&lgfx::fonts::Font2);}
+  if(!s.count){
+    GalaxyLocale::Font::drawFit(c,GalaxyLocale::DecoderText::WaitJs8,8,60,304,&lgfx::fonts::Font2);
+    const auto panel=Js8ReceptionDiagnostics::format(s.windows,s.frames,s.dropped,s.lastResult,s.lastCandidates,s.lastVerified,s.decodeMs);
+    // Two compact read-only panels only while waiting; no reduction of chat history space.
+    c.drawRect(8,82,148,74,CwMenuUi::kBlue);c.drawRect(164,82,148,74,CwMenuUi::kBlue);
+    c.setTextColor(CwMenuUi::kCyan);c.setTextDatum(TL_DATUM);
+    for(int row=0;row<3;++row){
+      const int y=87+22*row;
+      GalaxyLocale::Font::drawFit(c,panel.left[row],13,y,138,&lgfx::fonts::Font2);
+      GalaxyLocale::Font::drawFit(c,panel.right[row],169,y,138,&lgfx::fonts::Font2);
+    }
+  }
   else{
     // One scroll position per bounded text page, with room for up to three
     // short records. No invented call, time or SNR; preserve decoded text.

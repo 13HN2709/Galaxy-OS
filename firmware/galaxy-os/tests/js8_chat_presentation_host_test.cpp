@@ -1,4 +1,5 @@
 #include "../src/digital/js8/Js8ChatPresentation.h"
+#include "../src/digital/js8/Js8ReceptionDiagnostics.h"
 #include <cassert>
 #include <cstring>
 #include <iostream>
@@ -62,5 +63,14 @@ int main() {
   assert(std::string(page(control,sizeof(control),0).rows[0].text)=="A B C");
   assert(page("",1,0).rowCount==0);
   assert(totalPages(lines,999)==9);
-  std::cout<<"JS8 chat presentation tests passed\n";
+  const auto pending=Js8ReceptionDiagnostics::format(0,0,0,false,20,7,987);
+  assert(std::string(pending.left[0])=="WIN 0" && std::string(pending.left[1])=="OK 0");
+  assert(std::string(pending.right[0])=="CAND --" && std::string(pending.right[1])=="CRC --" && std::string(pending.right[2])=="DEC --");
+  const auto stats=Js8ReceptionDiagnostics::format(12345,678,3,true,4,0,4299);
+  assert(std::string(stats.left[0])=="WIN 12345" && std::string(stats.left[2])=="DROP 3");
+  assert(std::string(stats.right[0])=="CAND 4" && std::string(stats.right[1])=="CRC 0" && std::string(stats.right[2])=="DEC 4.2 s");
+  const auto bounds=Js8ReceptionDiagnostics::format(UINT32_MAX,UINT32_MAX,UINT32_MAX,true,UINT16_MAX,UINT16_MAX,UINT32_MAX);
+  assert(std::string(bounds.left[0])=="WIN 4294967295" && std::string(bounds.right[0])=="CAND 65535");
+  assert(std::string(bounds.right[2])=="DEC 4294967.2 s");
+  std::cout<<"JS8 chat presentation and reception diagnostics tests passed\n";
 }

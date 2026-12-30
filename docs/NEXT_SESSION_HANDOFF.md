@@ -1323,3 +1323,10 @@ Keine Decoderänderungen. ATS Mini Dev bleibt read-only. Keine Actions, Builds, 
 - [x] CW-Empfangshilfe / Tonlagen und relative Qualität auf Dev vorbereitet; [CW-Details](CW_RECEPTION_GUIDANCE.md). Kein Beweis für richtiges CW bei wiederholten E. [RTTY AUTO](RTTY_AUTO_TUNING_PLAN.md) ist nächster ausdrücklicher Nutzerwunsch; nicht umgesetzt. CI und echte Empfangstests offen.
 
 - [x] RTTY Q/Fresh-Frame-LED vorbereitet und erste isolierte AUTO-Hypothesenprüfung hinzugefügt (nicht in Firmware eingebunden). Siehe [RTTY-Plan](RTTY_AUTO_TUNING_PLAN.md); AUTO-Diagnose separat vom Firmware-Ergebnis prüfen. Kein echter Gerätetest.
+
+## 30.12.2026 – #8 erfolgreich, RDS UTC im Feld und JS8-Diagnose
+- [x] #8 Dev `2e81f943e04198cfe69ce001a14fc0978360c391` vollständig grün, Release/Tag und vier SHA256 bestätigt. RTTY-Anzeige Pflichtprüfung grün; isolierte AUTO-Diagnose tatsächlich 8/8 saubere PCM-Profile und Störfallprüfungen erfolgreich (noch nicht in Firmware). #6/#7 kompilierten, Release 403, durch #8 ersetzt.
+- [x] Echter Mini: RDS UTC ohne WLAN auf Antenne Münster 95,40 MHz, 22:43 UTC bei 23:43 MEZ; danach auf #8 JS8 NORMAL 1842 kHz UTC und JSC BEREIT, OK 0. Sekunden-/Signalgenauigkeit und echter JS8-Text offen. [RDS-Feldtest](RDS_UTC_CLOCK.md).
+- [x] Nutzer bittet um zwei Spalten im wartenden JS8-Display; [JS8-Diagnose](JS8_RX_IMPLEMENTATION.md) WIN/OK/DROP + zuletzt CAND/CRC/DEC, ohne Eingriff in Demodulator/Aufnahme. Chat bei Text unverändert, Frische nach Capture-Generation. 
+- [x] Weiteres [RTTY AUTO-Suchmodell](RTTY_AUTO_TUNING_PLAN.md) und unabhängige sequentielle/verrauschte Hosttests vorbereitet; nur ein Demodulator, zwei eindeutige unabhängige Sweeps, keine Geräte-Aktivierung bis Testnachweis.
+- [ ] Nächsten automatisch ausgelösten Dev-Run prüfen: Pflicht-Host-Canvas 4 Sprachen und Formatter/JS8-Regression, RTTY-AUTO-Diagnose getrennt anhand tatsächlicher Logs, 4 BINs+SHA256SUMS. Danach kontrollierte Geräte-AUTO-Integration, weitere reale Empfangstests. Main bleibt e2b67a188cde67489ad45ece8d5723f8b4a0bd9f. Keine manuelle CI/Flash/Testausführung.

@@ -17,7 +17,9 @@ public:
     bool prepared=false,receiving=false,decoding=false,utc=false,offlineLocked=false;
     Js8DictionaryStorage::State dictionary=Js8DictionaryStorage::State::Missing;
     uint32_t windows=0,frames=0,dropped=0,decodeMs=0;
-    uint16_t fillPercent=0;
+    uint32_t resultGeneration=0;
+    uint16_t fillPercent=0,lastCandidates=0,lastVerified=0;
+    bool lastResult=false;
     uint8_t count=0;
     Line lines[kHistory]{};
   };

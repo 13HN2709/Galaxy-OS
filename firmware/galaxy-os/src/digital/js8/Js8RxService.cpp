@@ -35,7 +35,7 @@ bool Js8RxService::prepare(AudioCaptureService& capture,bool download){
   if(!mem){release();return false;}
   rt_=new(mem) Runtime;
   capture_=&capture;
-  status_.count=0;publishedLineSequence_=0;status_.dictionary=Js8DictionaryStorage::State::Missing;status_.decodeMs=0;allowDownload_=download;progressTicks_=0;offlineMisses_=0;
+  status_.count=0;publishedLineSequence_=0;status_.dictionary=Js8DictionaryStorage::State::Missing;status_.decodeMs=0;status_.lastResult=false;status_.resultGeneration=0;status_.lastCandidates=status_.lastVerified=0;allowDownload_=download;progressTicks_=0;offlineMisses_=0;
   windows_.store(0);frames_.store(0);dropped_.store(0);fillPercent_.store(0);
   prepared_.store(false);captureOn_.store(false);decoding_.store(false);workerPaused_.store(false);
   active_.store(true);running_.store(true);
@@ -76,7 +76,7 @@ bool Js8RxService::retire(){
 void Js8RxService::release(){
   if(rt_){rt_->~Runtime();MemoryManager::deallocate(rt_);rt_=nullptr;}
   if(statusLock_){vSemaphoreDelete(statusLock_);statusLock_=nullptr;}
-  capture_=nullptr;prepared_.store(false);status_.count=0;status_.dictionary=Js8DictionaryStorage::State::Missing;status_.decodeMs=0;
+  capture_=nullptr;prepared_.store(false);status_.count=0;status_.dictionary=Js8DictionaryStorage::State::Missing;status_.decodeMs=0;status_.lastResult=false;
 }
 void Js8RxService::taskEntry(void* context){static_cast<Js8RxService*>(context)->task();}
 void Js8RxService::onAudio(void* context,const int16_t* samples,size_t n,int64_t utcStart){
@@ -205,6 +205,9 @@ void Js8RxService::publish(const Js8RxPipeline::Result& r,uint32_t start,uint32_
   }
   if(!statusLock_||xSemaphoreTake(statusLock_,pdMS_TO_TICKS(10))!=pdTRUE)return;
   status_.decodeMs=elapsed;
+  status_.lastCandidates=static_cast<uint16_t>(r.candidateCount);
+  status_.lastVerified=static_cast<uint16_t>(r.count);
+  status_.resultGeneration=workerGeneration_;status_.lastResult=true;
   for(size_t i=0;i<r.count;++i){
     const auto& f=r.frames[i];
     if(!f.textReady)continue;
@@ -220,10 +223,12 @@ void Js8RxService::publish(const Js8RxPipeline::Result& r,uint32_t start,uint32_
 }
 void Js8RxService::snapshot(Status& out){
   if(statusLock_&&xSemaphoreTake(statusLock_,0)==pdTRUE){out=status_;xSemaphoreGive(statusLock_);}
-  else if(!statusLock_){out.count=0;out.dictionary=Js8DictionaryStorage::State::Missing;out.decodeMs=0;}
+  else if(!statusLock_){out.count=0;out.dictionary=Js8DictionaryStorage::State::Missing;out.decodeMs=0;out.lastResult=false;}
   out.prepared=prepared();out.receiving=captureOn_.load();out.decoding=decoding_.load();
   out.utc=utc_.load();out.offlineLocked=offlineLocked_.load();
   out.windows=windows_.load();out.frames=frames_.load();out.dropped=dropped_.load();out.fillPercent=fillPercent_.load();
+  // No stale last-window figures after a mode/preset change or capture pause.
+  out.lastResult=out.lastResult&&out.receiving&&out.resultGeneration==generation_.load();
 }
 void Js8RxService::clearHistory(){
   if(statusLock_&&xSemaphoreTake(statusLock_,pdMS_TO_TICKS(10))==pdTRUE){status_.count=0;xSemaphoreGive(statusLock_);}
