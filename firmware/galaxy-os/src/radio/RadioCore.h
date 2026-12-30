@@ -56,10 +56,12 @@ public:
   bool nextChannel(int16_t acceleratedDelta);
   bool isReady() const { return ready_; }
   const RadioSnapshot& snapshot() const { return snapshot_; }
+  const RdsUtcClock::Sample& rdsUtcSample() const { return rdsUtcSample_; }
 private:
   static constexpr uint32_t kRdsPollIntervalMs = 250;
   TunerDriver tuner_;
   RadioSnapshot snapshot_{};
+  RdsUtcClock::Sample rdsUtcSample_{};
   bool ready_ = false;
   uint32_t lastPollMs_ = 0;
   uint32_t lastRdsPollMs_ = 0;

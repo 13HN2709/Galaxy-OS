@@ -58,6 +58,7 @@ bool RadioCore::begin(uint32_t initialFrequencyKHz) {
 }
 
 void RadioCore::update() {
+  rdsUtcSample_={}; // one-shot event, never reuse the cached display clock
   if (!ready_) return;
   const uint32_t now = millis();
   if (now - lastPollMs_ >= 500) {
@@ -70,6 +71,7 @@ void RadioCore::update() {
   }
   if (snapshot_.modulation != RadioModulation::FM) return;
   if (now - lastRdsPollMs_ >= kRdsPollIntervalMs) {
+    const bool freshPoll=now-lastRdsPollMs_<=RdsUtcClock::kMaxPollGapMs;
     lastRdsPollMs_ = now;
     TunerRdsData rds;
     if (tuner_.pollRds(rds)) {
@@ -82,6 +84,8 @@ void RadioCore::update() {
         snapshot_.rdsClockMinute = rds.clockMinute;
         snapshot_.rdsClockValid = true;
       }
+      if(freshPoll&&rds.utcSample.valid()&&rds.utcSample.pi==snapshot_.piCode)
+        rdsUtcSample_=rds.utcSample;
       if (rds.stationNameUpdated)
         copyField(snapshot_.stationName, sizeof(snapshot_.stationName), rds.stationName);
       if (rds.radioTextUpdated)

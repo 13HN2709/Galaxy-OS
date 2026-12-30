@@ -3,6 +3,7 @@
 #include <SI4735.h>
 #include "../radio/BandManager.h"
 #include "../radio/FmRegionOptions.h"
+#include "../system/RdsUtcClock.h"
 
 // Thin adapter: PU2CLR keeps the individual RT buffer-clear helpers protected.
 class TunerSI4735 : public SI4735 {
@@ -107,6 +108,15 @@ public:
       currentRdsStatus.resp.BLOCKDL);
   }
 
+  // Strict UTC candidate; retain the more tolerant existing local display path.
+  bool currentRdsUtc(RdsUtcClock::Sample& out,uint16_t pi,uint32_t observedMs) {
+    const auto& r=currentRdsStatus.resp;
+    int64_t utc=0;
+    if(!pi||!r.RDSSYNC||r.GRPLOST||r.ERR||r.BLEA||r.BLEB||r.BLEC||r.BLED||
+        !RdsUtcClock::decode(currentBlockB(),currentBlockC(),currentBlockD(),utc))return false;
+    out.utcSeconds=utc;out.pi=pi;out.receivedMs=observedMs;return true;
+  }
+
   // Decode RDS group 4A Clock-Time and apply its transmitted local-time offset.
   bool currentRdsClock(uint8_t& hour, uint8_t& minute) {
     if (getRdsGroupType() != 4 || getRdsVersionCode() != 0 ||
@@ -146,6 +156,7 @@ struct TunerRdsData {
   uint8_t pty = 0;
   uint8_t clockHour = 0;
   uint8_t clockMinute = 0;
+  RdsUtcClock::Sample utcSample{};
   char stationName[9] = {};
   char radioText[65] = {};
 };

@@ -3111,7 +3111,16 @@ void loop() {
   }
   if (firstLoopDiagnostics) BootDiagnostics::write("[LOOP][TRACE] before radio.update");
   // Native spectrum owns the tuner during point sampling; no competing regular RDS/RSQ polls.
-  if(!nativeSpectrum.sampling()&&!webReceiver.sampling())radio.update();
+  const bool regularRadioPoll=!nativeSpectrum.sampling()&&!webReceiver.sampling();
+  if(regularRadioPoll)radio.update();
+  // RDS UTC is a central clock input; all layouts share it (even those without
+  // a clock display). Never retune automatically or change time mid-decoder.
+  const auto& rdsRadio=radio.snapshot();
+  const bool rdsTimeAllowed=regularRadioPoll&&!bootSplashActive&&!menuOpen&&!quickMenuActive&&
+    rdsRadio.modulation==RadioModulation::FM&&dateTimeMayChangeUtc()&&manualProgramAllowed()&&
+    !manualRadioOwned()&&!webReceiver.busy()&&!wifi.appFtx().busy();
+  systemClock.observeRds(regularRadioPoll?radio.rdsUtcSample():RdsUtcClock::Sample{},
+    rdsRadio.frequencyKHz,rdsRadio.generation,rdsRadio.piCode,rdsTimeAllowed);
   const bool liveEncoderTune=!menuOpen&&display.layout()==AtsLayouts::LiveWaterfallTest;
   const uint32_t tuneNow=millis();
   const bool tuneDue=liveEncoderTune?(!lastLiveTuneAtMs||tuneNow-lastLiveTuneAtMs>=kLiveTuneMinIntervalMs):
@@ -3510,7 +3519,8 @@ void loop() {
   if(utcNoticeVisible&&(!utcNoticeCanShow||noticeNow-utcNoticeAt>=3500))utcNoticeVisible=false;
   if(utcNoticePending&&utcNoticeCanShow){
     utcNoticePending=false;utcNoticeVisible=true;utcNoticeAt=noticeNow;
-    snprintf(utcNoticeTime,sizeof(utcNoticeTime),"%02d:%02d UTC",utcNow.tm_hour,utcNow.tm_min);
+    snprintf(utcNoticeTime,sizeof(utcNoticeTime),"%02d:%02d UTC%s",utcNow.tm_hour,utcNow.tm_min,
+      systemClock.rdsClockActive()?" (RDS)":"");
   }
   if(utcNoticeVisible&&utcNoticeCanShow){wifiNotice.kind=WifiNoticeView::kUtcReady;wifiNotice.ip=utcNoticeTime;wifiNotice.mdns=false;}
   ftxUiState.offlineSync = settingsStore.ftxOfflineSync();

@@ -532,10 +532,13 @@ bool TunerDriver::pollRds(TunerRdsData& out) {
   // EON/ODA/RT+/PTYN or AF Method-B decoder is run here.
   static constexpr uint8_t kMaxGroupsPerPoll = 25;
   bool receivedAny = false;
+  bool freshBatch = false;
+  const uint32_t pollStarted=millis();
   for (uint8_t i = 0; i < kMaxGroupsPerPoll; ++i) {
     radio_.getRdsStatus();
     const uint8_t fifoCount = radio_.getNumRdsFifoUsed();
     if (!fifoCount) break;
+    if(i==0)freshBatch=fifoCount<=4;
 
     receivedAny = true;
     const uint8_t group = radio_.getRdsGroupType();
@@ -569,12 +572,17 @@ bool TunerDriver::pollRds(TunerRdsData& out) {
       }
     } else if (group == 4 && radio_.currentRdsClock(out.clockHour, out.clockMinute)) {
       out.clockValid = true;
+      // Only a freshly drained, small FIFO can give a useful minute edge.
+      const uint32_t observedMs=millis();
+      if(freshBatch&&i<4&&observedMs-pollStarted<=RdsUtcClock::kMaxAgeMs)
+        radio_.currentRdsUtc(out.utcSample,pi,observedMs);
     }
 
     // As in ATS Mini Dev, the FIFO count includes the group just read.
     if (fifoCount == 1) break;
   }
 
+  if(out.utcSample.pi!=out.piCode)out.utcSample={};
   out.received = receivedAny;
   return receivedAny;
 }

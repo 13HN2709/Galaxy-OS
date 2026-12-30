@@ -15,11 +15,14 @@ void ClockService::begin() {
   // Keep the system epoch in UTC; localtime_r/mktime apply the timezone.
   setLocalZoneCode(ClockZoneOptions::kAutomatic);
   sntpStarted_ = false;
+  rdsClock_=false;rdsGate_.reset();lastRdsSetMs_=0;
   lastSyncState_ = synchronized();
   Serial.println("[CLOCK] UTC system time; Europe/Berlin local time with automatic CET/CEST");
 }
 
 void ClockService::update(bool wifiConnected) {
+  // Once network time can take over, never discipline that clock from RDS.
+  if(wifiConnected){rdsClock_=false;rdsGate_.reset();}
   if (wifiConnected && !sntpStarted_) {
     // SNTP runs asynchronously and disciplines the system UTC clock.
     configTzTime(localTimezone_, kNtpServer1, kNtpServer2, kNtpServer3);
@@ -47,6 +50,20 @@ void ClockService::update(bool wifiConnected) {
     lastStatusLogMs_ = now;
     Serial.println("[CLOCK] waiting for NTP time");
   }
+}
+
+bool ClockService::observeRds(const RdsUtcClock::Sample& sample,uint32_t frequency,uint32_t generation,uint16_t pi,bool allowed) {
+  const uint32_t now=millis();
+  const bool wasValid=synchronized();
+  int64_t proposed=0;
+  if(!rdsGate_.observe(sample,now,frequency,generation,pi,
+      allowed&&!sntpStarted_&&(!wasValid||rdsClock_),proposed))return false;
+  if(!RdsUtcClock::maySet(wasValid,rdsClock_,sntpStarted_,now-lastRdsSetMs_,utcEpochMillis(),proposed))return false;
+  if(!setUtcEpochMillis(proposed))return false;
+  rdsClock_=true;lastRdsSetMs_=now;
+  Serial.printf("[CLOCK] RDS UTC %s PI=%04X freq=%lu kHz epoch_ms=%lld\n",
+    wasValid?"refreshed":"acquired",unsigned(pi),static_cast<unsigned long>(frequency),static_cast<long long>(proposed));
+  return !wasValid;
 }
 
 bool ClockService::setLocalZoneCode(uint8_t code) {
@@ -98,16 +115,19 @@ bool ClockService::setUtcEpoch(time_t utc) {
   timeval value{};
   value.tv_sec = utc;
   value.tv_usec = 0;
-  return settimeofday(&value, nullptr) == 0;
+  if(settimeofday(&value,nullptr)!=0)return false;
+  rdsClock_=false;rdsGate_.reset();return true;
 }
 
-// Used only for an explicitly authorized local app request while no decoder is active.
+// Used by the confirmed local/app setter and the guarded RDS UTC fallback.
+// Calls must occur outside active decoder windows.
 bool ClockService::setUtcEpochMillis(int64_t utcMs) {
   if(utcMs<1700000000000LL||utcMs>=4102444800000LL)return false;
   timeval value{};
   value.tv_sec=static_cast<time_t>(utcMs/1000LL);
   value.tv_usec=static_cast<suseconds_t>((utcMs%1000LL)*1000LL);
-  return settimeofday(&value,nullptr)==0;
+  if(settimeofday(&value,nullptr)!=0)return false;
+  rdsClock_=false;rdsGate_.reset();return true;
 }
 int64_t ClockService::utcEpochMillis() const {
   if(!synchronized())return 0;
