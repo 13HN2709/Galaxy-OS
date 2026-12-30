@@ -12,3 +12,5 @@
 
 ## Geänderte Dateien
 AtsLayoutCatalog.h, AtsLayoutRenderer.h, AtsThemes.h, Layout-RockyDX.h, RockyDxModel.h, MenuModelCatalog.h, menu_model_host_tests.cpp, rocky_dx_model_host_test.cpp, CI-Schritt, vier README-Sprachen und begleitende Entwicklungsdokumentation.
+
+- [x] Run #3 (52823796156): Menu-Katalog grün, neuer strikter Hosttest stoppt an bestehender Enum/uint8_t-Warnung in effective(). Typ explizit vereinheitlicht, unveränderte Auswahlsemantik. Kein ESP32-Compile in #3; neue automatische CI prüfen.

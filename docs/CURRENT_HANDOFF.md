@@ -1020,3 +1020,5 @@ Die verbindliche, konsolidierte Arbeitsübergabe liegt in `docs/NEXT_SESSION_HAN
 - [x] RDS-UTC #2 erfolgreich: 293 Hostchecks, vier BINs mit Prüfsummen, Commit e8af57363ed6ae6d4bc0b7f61575119efd8bf284, Tag galaxy-os-13hn2709-build-2. Geräteprüfung offen.
 - [x] Nutzer bestätigte anschließend neues optionales 13. Layout Rocky DX, ID 12, bestehende Layouts/Phys1cs-Standard unverändert. [Layoutdetails, Quellpfade und Testplan](ROCKY_DX_LAYOUT.md). Dev-Basis 7e910add; Main e2b67a bleibt unverändert.
 - [ ] CI-Ergebnis und echte Anzeige am Mini prüfen. Keine manuelle Action, kein Flash durch Assistent. Weitere Arbeit an EiBi/DX-Karte separat absprechen.
+
+- [x] #3 Host-Stop bei C++ Enum/uint8_t-Warnung in Layoutkatalog; gezielter Cast, kein Verhalten geändert. Nachfolge-Run prüfen.

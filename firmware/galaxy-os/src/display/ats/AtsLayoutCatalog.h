@@ -5,7 +5,7 @@ enum Id:uint8_t { Original=0,SMeter=1,NewUI=2,Waterfall=3,Clean=4,TEF6686=5,Tiny
 constexpr uint8_t kCount=13,kThemeCount=11,kDefault=Phys1cs;
 inline bool valid(uint8_t id){return id<kCount;}
 inline uint8_t normalize(uint8_t id){return valid(id)?id:kDefault;}
-inline uint8_t effective(uint8_t id,bool fm){return normalize(id)==DAB&&!fm?Phys1cs:normalize(id);}
+inline uint8_t effective(uint8_t id,bool fm){return normalize(id)==DAB&&!fm?static_cast<uint8_t>(Phys1cs):normalize(id);}
 inline uint8_t migrateFM(uint8_t old){
   switch(old){case 0:return DAB;case 1:return HJB;case 2:return TEF6686;case 4:return Waterfall;case 5:return NeonBars;default:return kDefault;}
 }
