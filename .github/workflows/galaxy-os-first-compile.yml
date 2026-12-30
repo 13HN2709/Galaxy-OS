@@ -131,10 +131,9 @@ jobs:
             firmware/galaxy-os/src/digital/rtty/RttyDecoder.cpp -o "$RUNNER_TEMP/rtty-quality-host"
           "$RUNNER_TEMP/rtty-quality-host"
 
-      # Experimental isolated AUTO classifier is not linked into firmware.
-      # Report qualification independently; do not block the manual RTTY UI build on research.
-      - name: Qualify isolated experimental RTTY AUTO frame profiles (host diagnostic, not firmware)
-        continue-on-error: true
+      # The conservative opt-in AUTO search is now linked; its exact host
+      # qualification and device-control model are mandatory before firmware delivery.
+      - name: Verify experimental RTTY AUTO frame profiles and device control (required host tests)
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic \
             firmware/galaxy-os/tests/rtty_auto_profile_host_test.cpp \

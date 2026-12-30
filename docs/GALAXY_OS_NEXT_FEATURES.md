@@ -158,3 +158,6 @@ Historischer Abgleich 24.12.: Andre erinnerte sich an den bereits besprochenen f
 
 - [x] CW Actions auf Nutzerwunsch vier schmale SSB-Bandbreiten vorgesehen (0.5/1.0/1.2/2.2 kHz); nur vorhandene Receiver-API, Restore bei Exit, keine DSP-Änderung. [CW-Feldtest/Bandbreite](CW_RECEPTION_GUIDANCE.md).
 - [ ] Hosttests/CI und realer CW-Aufnahme-/Bandbreitenvergleich, weitere Empfangsampeln nur nach belastbaren Beobachtungen.
+
+- [x] #9/#10 RTTY AUTO Hostnachweis 8/8 saubere PCM, 8/8 getrennte Sweeps und 16/16 gestörte Profile; #10 vollständig veröffentlicht. Auf Dev opt-in AUTO (TEST) als Empfangsprofil, MANUAL unverändert, konservative duale Bestätigung vor Text, keine neue DSP-/ADC-/Audio-Änderung. [Plan und Gerätetest](RTTY_AUTO_TUNING_PLAN.md).
+- [ ] Pflicht-CI und echte RTTY-Gerätetests, CPU/Watchdog und Grenzfälle, erste veröffentlichte Main-Version nur nach Nutzerfreigabe.

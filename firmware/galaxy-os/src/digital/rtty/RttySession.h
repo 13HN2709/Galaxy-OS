@@ -5,7 +5,8 @@
 #include "../../radio/DecoderFrequencyList.h"
 
 namespace RttySession {
-constexpr uint8_t kPage=82,kActionCount=10;
+constexpr uint8_t kPage=82,kActionCount=11;
+enum Action:uint8_t{ActionFrequencies=0,ActionBfo=1,ActionProfile=2,ActionBaud=3,ActionPolarity=4,ActionVolume=5,ActionClear=6,ActionReset=7,ActionSpectrum=8,ActionBack=9,ActionExit=10};
 enum class Stage:uint8_t{Idle,Starting,Active,Closing,Error};
 struct View {
   Stage stage=Stage::Idle;
@@ -14,8 +15,10 @@ struct View {
   uint32_t frequency=0;
   int bfo=0;
   bool bfoAuto=true;
-  uint8_t polarity=0;
+  uint8_t polarity=0,autoPair=0,autoPass=1,autoProgress=0;
   float baud=45.45f,mark=0,space=0;
+  uint16_t shift=170;
+  bool autoEnabled=false,autoSearching=false,autoPaused=false;
   uint16_t level=0;
   uint8_t quality=0;
   bool qualityFresh=false,framingReady=false;
@@ -39,7 +42,7 @@ public:
     startBaud_=baud==50.0f?50.0f:45.45f;bfoAtEntry_=radio.bfoOffsetHz();bfoAuto_=true;lastAuto_=0;
     actions_=editing_=presets_=decoderSpectrum_=false;action_=preset_=0;
     previewValid_=previewPending_=previewActive_=false;applyKind_=ApplyKind::None;closing_=false;
-    error_="";return true;
+    autoPresetPaused_=false;pendingAutoPresetBaud_=0;error_="";return true;
   }
   Stage stage()const{return stage_;}
   bool setRemoteVolume(RadioCore& radio,uint8_t value){if(!remoteWifi_||stage_!=Stage::Active||value>63||!radio.setVolume(value))return false;volumeChanged_=true;return true;}
@@ -49,6 +52,8 @@ public:
     v.action=action_;v.preset=preset_;v.volume=radio.volume();v.frequency=radio.snapshot().frequencyKHz;
     v.bfo=radio.bfoOffsetHz();v.bfoAuto=bfoAuto_;v.baud=service.baud();v.polarity=service.polarity();v.mark=service.markHz();v.space=service.spaceHz();v.level=service.signal()?500:0;v.text=service.text();v.bins=service.spectrumBins();v.error=error_;
     v.quality=service.quality();v.qualityFresh=service.qualityFresh();v.framingReady=service.framingReady();
+    v.shift=service.shift();v.autoEnabled=service.autoEnabled();v.autoSearching=service.autoSearching();v.autoPaused=service.autoPaused();
+    v.autoPair=service.autoPair();v.autoPass=service.autoPass();v.autoProgress=service.autoProgress();
     return v;
   }
   bool close(RadioCore& radio,RttyService& service){
@@ -98,9 +103,17 @@ public:
     if(stage_==Stage::Active&&presets_&&previewPending_&&now-previewAt_>=2000){
       previewPending_=false;beginPreset(radio,false);
     }
+    // Preset preview is audible, but AUTO never qualifies across a mixed-frequency window.
+    if(stage_==Stage::Active&&!presets_&&applyKind_==ApplyKind::None&&autoPresetPaused_){
+      if(pendingAutoPresetBaud_>0){
+        if(!service.setAutoPreset(pendingAutoPresetBaud_))return false;
+        pendingAutoPresetBaud_=0;error_="";
+      }
+      if(service.setAutoPaused(false))autoPresetPaused_=false;
+    }
     // Same automatic BFO search as ATS: ±250 Hz from session/preset
     // entry, 18 Hz deadband, up to 8 Hz correction every 500 ms.
-    if(stage_==Stage::Active&&!presets_&&applyKind_==ApplyKind::None&&bfoAuto_&&service.signal()&&now-lastAuto_>=500){
+    if(stage_==Stage::Active&&!presets_&&applyKind_==ApplyKind::None&&bfoAuto_&&!service.autoSearching()&&service.signal()&&(!service.autoEnabled()||(service.markHz()>0&&service.spaceHz()>0))&&now-lastAuto_>=500){
       const float error=2210.0f-service.toneCenterHz();
       if(fabsf(error)>18.0f){const int correction=constrain(static_cast<int>(lroundf(error)),-8,8);applyBfo(radio,radio.bfoOffsetHz()+correction);lastAuto_=now;}
     }
@@ -109,7 +122,14 @@ public:
   void rotate(int16_t delta,RadioCore& radio,RttyService& service,uint32_t now){
     if(stage_!=Stage::Active||!delta||applyKind_!=ApplyKind::None)return;
     if(!actions_){
-      if(!bfoAuto_)applyBfo(radio,static_cast<int32_t>(radio.bfoOffsetHz())+static_cast<int32_t>(delta)*5);
+      if(!bfoAuto_&&ManualTuning::ssb(radio.snapshot().modulation)){
+        const int32_t target=boundedBfo(static_cast<int32_t>(radio.bfoOffsetHz())+static_cast<int32_t>(delta)*5);
+        if(target!=radio.bfoOffsetHz()){
+          if(service.autoEnabled())service.invalidateAuto();
+          applyBfo(radio,target);
+          if(service.autoEnabled())service.invalidateAuto();
+        }
+      }
       return;
     }
     if(presets_){
@@ -118,9 +138,9 @@ public:
       previewPending_=preset_<presetCount();previewAt_=now;return;
     }
     if(editing_){
-      if(action_==2){const auto choice=wrap(service.baud()==50.0f?1:0,delta,2);service.setBaud(choice?50.0f:45.45f);lastAuto_=0;}
-      else if(action_==3){service.setPolarity(wrap(service.polarity(),delta,2));lastAuto_=0;}
-      else if(action_==4){const int next=constrain(static_cast<int>(radio.volume())+delta,0,63);if(radio.setVolume(next))volumeChanged_=true;}
+      if(action_==ActionBaud){const auto choice=wrap(service.baud()==50.0f?1:0,delta,2);service.setBaud(choice?50.0f:45.45f);lastAuto_=0;}
+      else if(action_==ActionPolarity){service.setPolarity(wrap(service.polarity(),delta,2));lastAuto_=0;}
+      else if(action_==ActionVolume){const int next=constrain(static_cast<int>(radio.volume())+delta,0,63);if(radio.setVolume(next))volumeChanged_=true;}
       return;
     }
     action_=wrap(action_,delta,kActionCount);
@@ -139,16 +159,29 @@ public:
     }
     if(editing_){editing_=false;return;}
     switch(action_){
-      case 0:
+      case ActionFrequencies:
         if(!ManualTuning::captureState(radio,original_)){error_="RADIO STATE UNAVAILABLE";return;}
+        if(service.autoEnabled()){
+          if(!service.setAutoPaused(true)){error_="RTTY AUTO BUSY";return;}
+          autoPresetPaused_=true;
+        }
         previewValid_=true;previewActive_=false;previewPending_=true;previewAt_=now;presets_=true;preset_=0;break;
-      case 1:bfoAuto_=!bfoAuto_;lastAuto_=0;break;
-      case 2:case 3:case 4:editing_=true;break;
-      case 5:service.clearText();break;
-      case 6:service.resetDecoder();lastAuto_=0;break;
-      case 7:service.setSpectrum(!decoderSpectrum_);decoderSpectrum_=service.spectrumEnabled();break;
-      case 8:actions_=false;break;
-      case 9:close(radio,service);break;
+      case ActionBfo:bfoAuto_=!bfoAuto_;lastAuto_=0;break;
+      case ActionProfile:
+        if(!service.setAuto(!service.autoEnabled()))error_="RTTY AUTO BUSY";
+        else{error_="";lastAuto_=0;}
+        break;
+      case ActionBaud:case ActionPolarity:
+        // Selecting either manual field exits AUTO and restores the saved
+        // manual values before the encoder edits the selected field.
+        if(service.autoEnabled()&&!service.setAuto(false)){error_="RTTY AUTO BUSY";break;}
+        error_="";editing_=true;break;
+      case ActionVolume:editing_=true;break;
+      case ActionClear:service.clearText();break;
+      case ActionReset:service.resetDecoder();lastAuto_=0;break;
+      case ActionSpectrum:service.setSpectrum(!decoderSpectrum_);decoderSpectrum_=service.spectrumEnabled();break;
+      case ActionBack:actions_=false;break;
+      case ActionExit:close(radio,service);break;
     }
   }
 private:
@@ -159,9 +192,9 @@ private:
   bool previewValid_=false,previewPending_=false,previewActive_=false;
   uint8_t action_=0,preset_=0,appliedPreset_=0,volumeBefore_=0;
   uint32_t startAt_=0,previewAt_=0,lastAuto_=0;
-  float startBaud_=45.45f;
+  float startBaud_=45.45f,pendingAutoPresetBaud_=0;
   int16_t bfoAtEntry_=0;
-  bool bfoAuto_=true;
+  bool bfoAuto_=true,autoPresetPaused_=false;
   const char* error_="";
   ManualTuning::State original_{};ManualTuning::Apply apply_;
   static uint8_t wrap(uint8_t index,int delta,int count){int n=(static_cast<int>(index)+delta)%count;return static_cast<uint8_t>(n<0?n+count:n);}
@@ -177,15 +210,21 @@ private:
     if(!radio.setAudioOutputState(false,true)){fail("RESTORE MUTE FAILED");return;}
     apply_.begin(original_.slot,original_.bfo,original_.ssbBandwidth,original_.patch,true);applyKind_=ApplyKind::Restore;
   }
+  int32_t boundedBfo(int32_t value)const{
+    return constrain(constrain(value,static_cast<int32_t>(bfoAtEntry_)-250,static_cast<int32_t>(bfoAtEntry_)+250),-16000,16000);
+  }
   void applyBfo(RadioCore& radio,int32_t value){
     if(!ManualTuning::ssb(radio.snapshot().modulation))return;
-    const int32_t bounded=constrain(constrain(value,static_cast<int32_t>(bfoAtEntry_)-250,static_cast<int32_t>(bfoAtEntry_)+250),-16000,16000);
-    radio.setBfoOffsetHz(static_cast<int16_t>(bounded));
+    radio.setBfoOffsetHz(static_cast<int16_t>(boundedBfo(value)));
   }
   void finishPreset(RadioCore& radio,RttyService& service){
     const auto* p=presetAt(preset_);
     previewValid_=previewActive_=previewPending_=false;presets_=false;actions_=false;
-    if(p){service.setBaud(p->recommendedBaud);service.setPolarity(0);}
+    if(p){
+      if(service.autoEnabled()){
+        if(!service.setAutoPreset(p->recommendedBaud)){pendingAutoPresetBaud_=p->recommendedBaud;error_="RTTY AUTO BUSY";}
+      }else{service.setBaud(p->recommendedBaud);service.setPolarity(0);}
+    }
     service.resetDecoder();lastAuto_=0;bfoAtEntry_=radio.bfoOffsetHz();
   }
   void beginPreset(RadioCore& radio,bool commit){

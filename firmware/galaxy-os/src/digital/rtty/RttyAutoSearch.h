@@ -27,7 +27,15 @@ public:
   // Instrument capture discontinuities in the future service; don't classify
   // a window across a retune, missed block, or other unknown gap.
   void invalidate(){invalid_=true;}
-  bool ready()const{return normal_.evidence().samples==kWindowSamples;}
+  uint32_t samples()const{return normal_.evidence().samples;}
+  bool ready()const{return samples()==kWindowSamples;}
+  // The caller knows exactly how many samples were skipped by a brief mutex miss.
+  // Mark the time as unlocked evidence, never feed fabricated PCM to the demodulator.
+  // Longer/unknown gaps instead invalidate the independent sweep.
+  void missing(uint32_t count){
+    if(count>60){invalidate();return;}
+    while(count&&!ready()){--count;push(0.0f,false);}
+  }
   WindowResult result()const{
     WindowResult out{};out.complete=ready()&&!invalid_;
     if(!out.complete)return out;
@@ -70,5 +78,20 @@ private:
   size_t pair_=0;
   int pending_=-1,selected_=-1;
 };
-static_assert(sizeof(WindowProbe)+sizeof(SequentialSearch)<1024,"bounded AUTO control state");
+// The existing decoder's spectral lock already holds for two seconds.
+// Require another four seconds of genuinely unlocked processed audio
+// before requalifying; idle mark may temporarily lose its paired-tone lock.
+class LossWatch {
+public:
+  void reset(){unlocked_=0;}
+  bool observe(bool locked,size_t samples){
+    if(locked){reset();return false;}
+    constexpr uint32_t limit=24000;
+    unlocked_+=static_cast<uint32_t>(samples>limit-unlocked_?limit-unlocked_:samples);
+    return unlocked_>=limit;
+  }
+private:
+  uint32_t unlocked_=0;
+};
+static_assert(sizeof(WindowProbe)+sizeof(SequentialSearch)+sizeof(LossWatch)<1024,"bounded AUTO control state");
 }

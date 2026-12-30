@@ -22,10 +22,20 @@ template<class Canvas> void drawHeader(Canvas& c,const RttySession::View& v){
   c.setTextDatum(TR_DATUM);c.drawString(counter,311,1);
   const auto reception=RttyQuality::reception(v.qualityFresh,v.signal,v.framingReady);
   if(left+12<counterLeft)c.fillRect(left,3,9,9,RttyQuality::color(reception));
-  if(v.qualityFresh)snprintf(mode,sizeof(mode),"%.2f Bd Q%u",v.baud,static_cast<unsigned>(v.quality));
+  if(v.autoEnabled&&v.autoSearching){
+    if(v.autoPaused)snprintf(mode,sizeof(mode),"AUTO PAUSE");
+    else if(v.qualityFresh)snprintf(mode,sizeof(mode),"AUTO %u/4 Q%u",unsigned(v.autoPair+1),unsigned(v.quality));
+    else snprintf(mode,sizeof(mode),"AUTO %u/4 Q--",unsigned(v.autoPair+1));
+  }else if(v.autoEnabled){
+    if(v.qualityFresh)snprintf(mode,sizeof(mode),"A %.2f Q%u",v.baud,unsigned(v.quality));
+    else snprintf(mode,sizeof(mode),"A %.2f Q--",v.baud);
+  }else if(v.qualityFresh)snprintf(mode,sizeof(mode),"%.2f Bd Q%u",v.baud,static_cast<unsigned>(v.quality));
   else snprintf(mode,sizeof(mode),"%.2f Bd Q--",v.baud);
   c.setTextDatum(TL_DATUM);if(counterLeft>left+16)GalaxyLocale::Font::drawFit(c,mode,left+13,1,counterLeft-left-15,&lgfx::fonts::Font2);
-  if(v.qualityFresh&&v.signal&&v.mark>0&&v.space>0)snprintf(detail,sizeof(detail),"M%.0f S%.0f %s",v.mark,v.space,v.polarity?"REV":"NOR");
+  if(v.autoEnabled&&v.autoSearching){
+    if(v.autoPaused)snprintf(detail,sizeof(detail),"AUTO (TEST) / PAUSE");
+    else snprintf(detail,sizeof(detail),"%u/2 %.2f Bd %uHz %u%%",unsigned(v.autoPass),v.baud,unsigned(v.shift),unsigned(v.autoProgress));
+  }else if(v.qualityFresh&&v.signal&&v.mark>0&&v.space>0)snprintf(detail,sizeof(detail),"M%.0f S%.0f %s",v.mark,v.space,v.polarity?"REV":"NOR");
   else snprintf(detail,sizeof(detail),"M-- S-- %s",v.polarity?"REV":"NOR");
   if(left<311)GalaxyLocale::Font::drawFit(c,detail,left,17,311-left,&lgfx::fonts::Font2);
 }
@@ -56,7 +66,7 @@ template<class Canvas> void draw(Canvas& c,const RttySession::View& v){
   }
   if(!v.text||!v.text[0]){
     c.setTextDatum(ML_DATUM);c.setTextColor(0x07FF);
-    GalaxyLocale::Font::drawFit(c,GalaxyLocale::DecoderText::WaitRtty,14,65,292,&lgfx::fonts::FreeSansBold9pt7b);
+    GalaxyLocale::Font::drawFit(c,v.autoEnabled&&v.autoSearching?GalaxyLocale::DecoderText::RttyAutoSearching:GalaxyLocale::DecoderText::WaitRtty,14,65,292,&lgfx::fonts::FreeSansBold9pt7b);
   }
   c.setTextDatum(MC_DATUM);c.setTextColor(0x07FF);c.setFont(&lgfx::fonts::Font2);
   GalaxyLocale::Font::drawFit(c,v.bfoAuto?GalaxyLocale::DecoderText::ActionsExit:GalaxyLocale::DecoderText::BfoActionsExit,160,162,304,&lgfx::fonts::Font2);
@@ -75,11 +85,14 @@ template<class Canvas> void draw(Canvas& c,const RttySession::View& v){
     if(n<=10)labels[n]=GalaxyLocale::DecoderText::Back;
     CwMenuUi::draw(c,GalaxyLocale::DecoderText::RttyFreq,labels,nullptr,count>11?11:count,v.preset,GalaxyLocale::DecoderText::TurnSelect,GalaxyLocale::DecoderText::ClickApply,v.busy?GalaxyLocale::DecoderText::Tuning:v.preset==n?GalaxyLocale::DecoderText::Back:GalaxyLocale::DecoderText::Ready);
   }else{
-    const char* labels[kActionCount]={GalaxyLocale::DecoderText::RttyFreq,GalaxyLocale::DecoderText::BfoMode,GalaxyLocale::DecoderText::BaudRate,GalaxyLocale::DecoderText::Polarity,GalaxyLocale::DecoderText::Volume,GalaxyLocale::DecoderText::ClearText,GalaxyLocale::DecoderText::Reset,GalaxyLocale::DecoderText::Spectrum,GalaxyLocale::DecoderText::Back,GalaxyLocale::DecoderText::ExitRtty};
-    char baud[16],volume[16],tone[32];
-    snprintf(baud,sizeof(baud),"%.2f Bd",v.baud);snprintf(volume,sizeof(volume),"%u / 63",static_cast<unsigned>(v.volume));
-    if(v.mark>0&&v.space>0)snprintf(tone,sizeof(tone),"M %.0f S %.0f Hz",v.mark,v.space);else snprintf(tone,sizeof(tone),GalaxyLocale::DecoderText::ToneSearch);
-    const char* values[kActionCount]={nullptr,v.bfoAuto?"AUTO":GalaxyLocale::DecoderText::Manual,baud,v.polarity?GalaxyLocale::DecoderText::Reverse:"NORMAL",volume,nullptr,nullptr,v.spectrum?GalaxyLocale::DecoderText::On:GalaxyLocale::DecoderText::Off,nullptr,nullptr};
+    const char* labels[kActionCount]={GalaxyLocale::DecoderText::RttyFreq,GalaxyLocale::DecoderText::BfoMode,GalaxyLocale::DecoderText::RttyProfile,GalaxyLocale::DecoderText::BaudRate,GalaxyLocale::DecoderText::Polarity,GalaxyLocale::DecoderText::Volume,GalaxyLocale::DecoderText::ClearText,GalaxyLocale::DecoderText::Reset,GalaxyLocale::DecoderText::Spectrum,GalaxyLocale::DecoderText::Back,GalaxyLocale::DecoderText::ExitRtty};
+    char baud[24],volume[16],tone[64];
+    if(v.autoEnabled&&v.autoSearching)snprintf(baud,sizeof(baud),"-- / --");
+    else snprintf(baud,sizeof(baud),"%.2f / %u",v.baud,unsigned(v.shift));
+    snprintf(volume,sizeof(volume),"%u / 63",static_cast<unsigned>(v.volume));
+    if(v.autoEnabled&&v.autoSearching)snprintf(tone,sizeof(tone),"%s %u/4",GalaxyLocale::DecoderText::RttyAutoSearching,unsigned(v.autoPair+1));
+    else if(v.mark>0&&v.space>0)snprintf(tone,sizeof(tone),"M %.0f S %.0f Hz",v.mark,v.space);else snprintf(tone,sizeof(tone),"%s",GalaxyLocale::DecoderText::ToneSearch);
+    const char* values[kActionCount]={nullptr,v.bfoAuto?"AUTO":GalaxyLocale::DecoderText::Manual,v.autoEnabled?"AUTO (TEST)":GalaxyLocale::DecoderText::Manual,baud,v.autoEnabled&&v.autoSearching?"--":v.polarity?GalaxyLocale::DecoderText::Reverse:"NORMAL",volume,nullptr,nullptr,v.spectrum?GalaxyLocale::DecoderText::On:GalaxyLocale::DecoderText::Off,nullptr,nullptr};
     CwMenuUi::draw(c,GalaxyLocale::DecoderText::RttyActions,labels,values,kActionCount,v.action,v.editing?GalaxyLocale::DecoderText::TurnChange:GalaxyLocale::DecoderText::TurnSelect,v.editing?GalaxyLocale::DecoderText::ClickDone:GalaxyLocale::DecoderText::ClickOpen,v.error&&v.error[0]?GalaxyLocale::DecoderText::error(v.error):tone,true);
   }
 }

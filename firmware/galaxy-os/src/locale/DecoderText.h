@@ -43,6 +43,7 @@ inline const char* error(const char* original){
   if(std::strcmp(original,"CW BANDWIDTH REQUIRES SSB")==0)return ErrCWBandwidthSsb;
   if(std::strcmp(original,"RTTY PRESET FAILED")==0)return ErrRTTYPreset;
   if(std::strcmp(original,"RTTY PRESET INVALID")==0)return ErrRTTYInvalid;
+  if(std::strcmp(original,"RTTY AUTO BUSY")==0)return ErrRTTYAutoBusy;
   if(std::strcmp(original,"NAVTEX PRESET FAILED")==0)return ErrNAVTEXPreset;
   if(std::strcmp(original,"NAVTEX PRESET INVALID")==0)return ErrNAVTEXInvalid;
   if(std::strcmp(original,"WEFAX PRESET FAILED")==0)return ErrWEFAXPreset;

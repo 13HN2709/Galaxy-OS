@@ -164,6 +164,27 @@ int main(){
   for(uint32_t i=0;i<rttyAuto::kWindowSamples;++i)gap.push(1.0f,true);
   gap.invalidate();assert(gap.ready()&&!gap.result().complete);
   changing.submit(gap.result());assert(changing.pending()==-1&&changing.pair()==0);
+  // A short, exactly-known missed mutex block is evidence of no lock, not fabricated PCM.
+  rttyAuto::WindowProbe missing;
+  missing.reset(132);missing.missing(30);
+  assert(missing.samples()==30);
+  for(uint32_t i=30;i<rttyAuto::kWindowSamples;++i)missing.push(1.0f,true);
+  const auto shortGap=missing.result();
+  assert(shortGap.complete&&shortGap.normal.samples==rttyAuto::kWindowSamples);
+  assert(shortGap.normal.lockedSamples==rttyAuto::kWindowSamples-30);
+  missing.reset(132);missing.missing(61);
+  for(uint32_t i=0;i<rttyAuto::kWindowSamples;++i)missing.push(-1.0f,true);
+  assert(missing.ready()&&!missing.result().complete);
+  rttyAuto::LossWatch loss;
+  assert(!loss.observe(false,23970));
+  assert(loss.observe(false,30));
+  assert(loss.observe(false,30));
+  assert(!loss.observe(true,30)); // a fresh paired tone resets the loss interval
+  assert(!loss.observe(false,30));
+  loss.reset();assert(!loss.observe(false,23999));assert(loss.observe(false,1));
+  assert(!loss.observe(true,1));assert(loss.observe(false,999999));
+  std::puts("RTTY device AUTO control: known short gap untrusted, long gap invalid, lock loss bounded and reset.");
+
   std::vector<int16_t> silence(48000,2048);
   assert(classify(silence).index==-1);
   rttyAuto::SequentialSearch quiet;sweep(quiet,silence);sweep(quiet,silence);
