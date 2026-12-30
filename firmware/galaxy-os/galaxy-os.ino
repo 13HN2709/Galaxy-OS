@@ -29,6 +29,7 @@
 #include "src/display/ats/AtsLayoutState.h"
 #include "src/display/GalaxyOsBootImage.h"
 #include "src/input/EncoderInput.h"
+#include "src/input/EncoderTunePolicy.h"
 #include "src/input/FrequencyKeypad.h"
 #include "src/network/WifiClient.h"
 #include "src/network/NetworkWorkerCoordinator.h"
@@ -167,9 +168,7 @@ uint32_t fmFrequencyChangedAtMs = 0;
 bool fmFrequencySavePending = false;
 int32_t pendingTuneDelta = 0;
 uint32_t pendingTuneChangedAtMs = 0;
-constexpr uint32_t kEncoderTuneSettleMs = 2000;
-constexpr uint32_t kLiveTuneMinIntervalMs=80; // single coalesced tune per interval
-uint32_t lastLiveTuneAtMs=0;
+EncoderTunePolicy::Cadence encoderTuneCadence;
 uint8_t lastObservedVolume = 32;
 uint32_t volumeChangedAtMs = 0;
 bool volumeSavePending = false;
@@ -2052,9 +2051,8 @@ void loop() {
         } else if(frequencyCursorActive){if(tuneFrequencyDigit(rotationDelta))Serial.printf("[FREQ CURSOR] pos=%u step=%lu kHz\n",frequencyCursorPos,static_cast<unsigned long>(frequencyCursorStepKHz(frequencyCursorPos,radio.snapshot().modulation)));} else {
           pendingTuneDelta = constrain(pendingTuneDelta + rotationDelta, -32767, 32767);
           pendingTuneChangedAtMs = millis();
-          if(display.layout()!=AtsLayouts::LiveWaterfallTest)
-            Serial.printf("[INPUT] tune queued delta=%ld; waiting %lu ms\n",
-              static_cast<long>(pendingTuneDelta), static_cast<unsigned long>(kEncoderTuneSettleMs));
+          // Fold all detents delivered in this iteration into a single
+          // bounded manual tune, rather than delaying until rotation stops.
         }
         break;
       }
@@ -2178,8 +2176,9 @@ void loop() {
           if (pendingTuneDelta != 0) {
             const int32_t commitDelta = pendingTuneDelta;
             pendingTuneDelta = 0;
-            if (radio.nextChannel(static_cast<int16_t>(constrain(commitDelta, -32767, 32767))))
-              display.notifyTuning();
+            const bool tuned=radio.nextChannel(static_cast<int16_t>(constrain(commitDelta,-32767,32767)));
+            encoderTuneCadence.completed(millis());
+            if(tuned)display.notifyTuning();
           }
           int matchingPreset = -1;
           const RadioSnapshot& live = radio.snapshot();
@@ -3096,8 +3095,9 @@ void loop() {
           if (pendingTuneDelta != 0) {
             const int32_t commitDelta = pendingTuneDelta;
             pendingTuneDelta = 0;
-            if (radio.nextChannel(static_cast<int16_t>(constrain(commitDelta, -32767, 32767))))
-              display.notifyTuning();
+            const bool tuned=radio.nextChannel(static_cast<int16_t>(constrain(commitDelta,-32767,32767)));
+            encoderTuneCadence.completed(millis());
+            if(tuned)display.notifyTuning();
           }
           quickMenuOpen();
         } else {
@@ -3121,19 +3121,23 @@ void loop() {
     !manualRadioOwned()&&!webReceiver.busy()&&!wifi.appFtx().busy();
   systemClock.observeRds(regularRadioPoll?radio.rdsUtcSample():RdsUtcClock::Sample{},
     rdsRadio.frequencyKHz,rdsRadio.generation,rdsRadio.piCode,rdsTimeAllowed);
-  const bool liveEncoderTune=!menuOpen&&display.layout()==AtsLayouts::LiveWaterfallTest;
+  // All normal layouts share the existing live-waterfall cadence. Physics
+  // and explicit digit/BFO editing still take their original direct paths.
+  const bool normalEncoderTune=!menuOpen&&!quickMenuActive;
   const uint32_t tuneNow=millis();
-  const bool tuneDue=liveEncoderTune?(!lastLiveTuneAtMs||tuneNow-lastLiveTuneAtMs>=kLiveTuneMinIntervalMs):
-    tuneNow-pendingTuneChangedAtMs>=kEncoderTuneSettleMs;
-  if (pendingTuneDelta != 0 && tuneDue) {
+  if (EncoderTunePolicy::shouldCommit(normalEncoderTune,pendingTuneDelta,
+        tuneNow,pendingTuneChangedAtMs,encoderTuneCadence)) {
     const int32_t settledDelta = pendingTuneDelta;
     pendingTuneDelta = 0;
     const bool tuned=radio.nextChannel(static_cast<int16_t>(constrain(settledDelta,-32767,32767)));
-    if(liveEncoderTune)lastLiveTuneAtMs=millis();
+    // Bound attempts even if a tuner transaction failed. Start interval
+    // after the synchronous operation finishes, as before in live mode.
+    encoderTuneCadence.completed(millis());
     if(tuned){
       display.notifyTuning();
-      if(!liveEncoderTune)Serial.printf("[INPUT] settled tune delta=%ld -> %.1f MHz\n",
-        static_cast<long>(settledDelta), radio.snapshot().frequencyKHz / 1000.0f);
+      if(display.layout()!=AtsLayouts::LiveWaterfallTest)
+        Serial.printf("[INPUT] live tune delta=%ld -> %lu kHz\n",
+          static_cast<long>(settledDelta),static_cast<unsigned long>(radio.snapshot().frequencyKHz));
     }
   }
   if (menuOpen && menuPage == 43 && pendingFtxStart.active &&
@@ -3149,14 +3153,14 @@ void loop() {
     }
   }
   if (menuOpen && menuPage == 43 && ftxUiState.presetPreviewPending &&
-      millis() - ftxPresetPreviewChangedAtMs >= kEncoderTuneSettleMs) {
+      millis() - ftxPresetPreviewChangedAtMs >= EncoderTunePolicy::kPreviewSettleMs) {
     const uint8_t presetIndex = ftxPresetIndexAt(
       ftxUiState.presetDecoder, ftxUiState.presetSelection);
     if (presetIndex != 0xFF) ensureFtxPresetPreviewSelection(presetIndex);
   }
   if (menuOpen && decoderCategoryForPage(menuPage) >= 0 &&
       pendingDecoderPreview >= 0 &&
-      millis() - pendingDecoderPreviewChangedAtMs >= kEncoderTuneSettleMs) {
+      millis() - pendingDecoderPreviewChangedAtMs >= EncoderTunePolicy::kPreviewSettleMs) {
     const uint8_t presetIndex = static_cast<uint8_t>(pendingDecoderPreview);
     pendingDecoderPreview = -1;
     if (tuneDecoderPreset(presetIndex)) {
@@ -3359,7 +3363,7 @@ void loop() {
       BootDiagnostics::write("[AUDIO FFT][START_FAIL] audio capture / PSRAM unavailable");
     // Prioritize actual tuning; ADC capture continues, but avoid the FFT
     // immediately following a tuner transaction. No backlog replay.
-    if(!fastLiveSelected||!lastLiveTuneAtMs||millis()-lastLiveTuneAtMs>=25)
+    if(!fastLiveSelected||encoderTuneCadence.quietFor(millis(),25))
       fmAudioFft.update(currentSnapshot.rssi, currentSnapshot.frequencyKHz);
   } else {
     fmAudioFft.exit();

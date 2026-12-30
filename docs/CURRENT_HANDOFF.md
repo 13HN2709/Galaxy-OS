@@ -1022,3 +1022,9 @@ Die verbindliche, konsolidierte Arbeitsübergabe liegt in `docs/NEXT_SESSION_HAN
 - [ ] CI-Ergebnis und echte Anzeige am Mini prüfen. Keine manuelle Action, kein Flash durch Assistent. Weitere Arbeit an EiBi/DX-Karte separat absprechen.
 
 - [x] #3 Host-Stop bei C++ Enum/uint8_t-Warnung in Layoutkatalog; gezielter Cast, kein Verhalten geändert. Nachfolge-Run prüfen.
+
+
+## 30.12.2026 – Encoder-Abstimmung
+- [x] Rocky DX #4 verifiziert grün: 12 Frequenzfälle, alle Pflicht-Hosttests, RDS UTC 293 Checks, vier Sprach-BINs und SHA256SUMS; Tag galaxy-os-13hn2709-build-4 auf 303b0de. Keine Geräteprüfung.
+- [x] Danach Nutzer meldet auf #2 normale Layouts 2 s verzögerte tatsächliche Abstimmung, Physics direkt. Vorhandene 80-ms-Live-Abstimmung normalisiert auf alle normalen Radio-Layouts; Physics/Decoder-Vorschauen unverändert. [Details](ENCODER_TUNE_CADENCE.md).
+- [ ] Automatische CI und echter Gerätetest ausstehend; Main bleibt e2b67a.

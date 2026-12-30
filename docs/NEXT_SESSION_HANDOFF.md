@@ -1314,3 +1314,5 @@ Keine Decoderänderungen. ATS Mini Dev bleibt read-only. Keine Actions, Builds, 
 - [x] RDS-UTC #2, 293 Hostprüfungen, vier Sprach-BINs inklusive Prüfsummen erfolgreich; Gerätetest offen.
 - [x] Rocky DX (13. Layout), Dev-Arbeitspaket nach #2 Nutzerfreigabe, siehe [ROCKY_DX_LAYOUT.md](ROCKY_DX_LAYOUT.md).
 - [ ] Automatische CI und reale Anzeige prüfen. Main nur nach ausdrücklich neuer Freigabe. Keine manuelle Actions, Builds, Flash oder Hardwaretests.
+
+- [x] Rocky DX #4 verifiziert grün. Anschließend normaler Encoder-Abstimmpfad auf 80-ms-Mindestintervall angepasst, Physics/Decoder-Vorschau unverändert; [Details](ENCODER_TUNE_CADENCE.md). Neuer automatischer CI-Stand ausstehend.

@@ -137,3 +137,6 @@ Historischer Abgleich 24.12.: Andre erinnerte sich an den bereits besprochenen f
 ## 30.12.2026 – Rocky DX
 - [x] Zusätzliches 13. Layout gemäß Nutzerfreigabe implementiert; [Details und Testplan](ROCKY_DX_LAYOUT.md).
 - [ ] Automatischen Dev-Build und realen Layouttest prüfen. EiBi-Saison/Mehrfachtreffer und DX-Karte getrennte nächste Arbeitspakete.
+
+- [x] Rocky DX #4 CI grün (vier Sprach-BINs, Prüfsummen); realer Layouttest offen.
+- [x] [Direkte normale Encoder-Abstimmung](ENCODER_TUNE_CADENCE.md) nach Nutzerbericht über 2-s-Wartezeit umgesetzt; automatische CI und Gerätetest offen.

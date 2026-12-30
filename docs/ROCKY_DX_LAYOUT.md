@@ -14,3 +14,5 @@
 AtsLayoutCatalog.h, AtsLayoutRenderer.h, AtsThemes.h, Layout-RockyDX.h, RockyDxModel.h, MenuModelCatalog.h, menu_model_host_tests.cpp, rocky_dx_model_host_test.cpp, CI-Schritt, vier README-Sprachen und begleitende Entwicklungsdokumentation.
 
 - [x] Run #3 (52823796156): Menu-Katalog grün, neuer strikter Hosttest stoppt an bestehender Enum/uint8_t-Warnung in effective(). Typ explizit vereinheitlicht, unveränderte Auswahlsemantik. Kein ESP32-Compile in #3; neue automatische CI prüfen.
+
+- [x] Nachfolge-Run #4 (52823958941) verifiziert grün: 12 Frequenzfälle, Geometrie, Balken/Lineal/Theme, 293 RDS-UTC-Checks; vier BINs und Manifest, Tag galaxy-os-13hn2709-build-4, Commit 303b0de. Kein Geräte-/Sichttest. Anschließendes separates Nutzer-Arbeitspaket [Encoder-Abstimmung](ENCODER_TUNE_CADENCE.md).
