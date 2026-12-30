@@ -1,0 +1,151 @@
+# One-time, explicitly approved Galaxy OS 1.2 promotion. No firmware compilation.
+name: Galaxy OS 1.2 - publish verified language images
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/galaxy-os-release-1.2.yml'
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: galaxy-os-v1.2-promotion
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == '13HN2709/Galaxy-OS' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Locate exact successful development CI and download named assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Never publish a different commit, even if a newer build exists.
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/galaxy-os-first-compile.yml/runs" \
+            -f branch=dev/first-build-preparation -f head_sha="$GITHUB_SHA" -f event=push -f status=success -F per_page=20 > runs.json
+          run_number="$(jq -er --arg sha "$GITHUB_SHA" '.workflow_runs | map(select(.head_sha == $sha and .head_branch == "dev/first-build-preparation" and .event == "push" and .status == "completed" and .conclusion == "success")) | first | .run_number' runs.json)"
+          [[ "$run_number" =~ ^[0-9]+$ ]]
+          build_tag="galaxy-os-13hn2709-build-$run_number"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$build_tag" > source-release.json
+          jq -e --arg sha "$GITHUB_SHA" --arg tag "$build_tag" '.target_commitish == $sha and .tag_name == $tag and .draft == false and .prerelease == true' source-release.json > /dev/null
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$build_tag" > source-tag.json
+          jq -e --arg sha "$GITHUB_SHA" '.object.type == "commit" and .object.sha == $sha' source-tag.json > /dev/null
+          mkdir source
+          gh release download "$build_tag" --dir source --pattern '*.bin' --pattern SHA256SUMS.txt
+          echo "SOURCE_BUILD=$run_number" >> "$GITHUB_ENV"
+          echo "Exact verified development build: #$run_number for $GITHUB_SHA"
+
+      - name: Verify source hashes, descriptors and 3.5 MiB limit; prepare versioned files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path("source")
+          build = os.environ["SOURCE_BUILD"]
+          langs = ("DE", "EN", "IT", "RU")
+          names = {f"Galaxy-OS-{lang}-build-{build}.bin" for lang in langs}
+          expected = names | {"SHA256SUMS.txt"}
+          release = json.loads(Path("source-release.json").read_text())
+          assets = release["assets"]
+          if len(assets) != 5 or {a["name"] for a in assets} != expected or {p.name for p in root.iterdir()} != expected:
+              raise SystemExit("Unexpected source release files")
+          actual = {}
+          for asset in assets:
+              data = (root / asset["name"]).read_bytes()
+              digest = hashlib.sha256(data).hexdigest()
+              if asset.get("digest") != "sha256:" + digest or asset["size"] != len(data):
+                  raise SystemExit("Source asset hash or size mismatch: " + asset["name"])
+              actual[asset["name"]] = digest
+          lines = (root / "SHA256SUMS.txt").read_text(encoding="ascii").splitlines()
+          if len(lines) != 4 or set(lines) != {actual[name] + "  " + name for name in names}:
+              raise SystemExit("Source manifest does not match all four verified images")
+          out = Path("official")
+          out.mkdir()
+          sums = []
+          digests = set()
+          for lang in langs:
+              name = f"Galaxy-OS-{lang}-build-{build}.bin"
+              image = (root / name).read_bytes()
+              project = image[0x50:0x70].split(b"\0", 1)[0]
+              version = image[0x30:0x50].split(b"\0", 1)[0]
+              if not (image[:1] == b"\xe9" and 1 <= len(image) <= 3670016 and project == b"GALAXY OS" and version == b"1.2"):
+                  raise SystemExit("Unexpected image size, type or app descriptor: " + name)
+              target = out / f"Galaxy-OS-{lang}-v1.2.bin"
+              target.write_bytes(image)
+              digest = hashlib.sha256(target.read_bytes()).hexdigest()
+              if digest != actual[name]:
+                  raise SystemExit("Copy did not preserve image bytes")
+              digests.add(digest)
+              sums.append(digest + "  " + target.name)
+              print(f"{target.name}: {len(image)} bytes; SHA256 {digest}; descriptor GALAXY OS 1.2")
+          if len(digests) != 4:
+              raise SystemExit("Language images are not distinct")
+          (out / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n", encoding="ascii")
+          PY
+
+      - name: Create draft release and upload only verified files
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v1.2 > /dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v1.2" > /dev/null 2>&1; then
+            echo "v1.2 already exists; refusing to replace it."
+            exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          ## Galaxy OS 1.2
+          - Four separate firmware images: Deutsch (DE), English (EN), Italiano (IT), Русский (RU).
+          - Extended receive decoders (JS8, PSK31/63/125, HF-APRS, SSTV, Olivia/Contestia, WSPR and Feld-Hell), plus existing modes.
+          - Volume controls in every decoder Actions menu, including NAVTEX and WEFAX.
+          - Robo Rocky Waterfall default 80 MHz; the 80/160/240 MHz quick-menu option remains.
+          - Redesigned two-page About display: blue satellite dish, editable live text, dynamic firmware version, English acknowledgements and scannable GitHub account QR code.
+          - ESP app descriptor: GALAXY OS, 1.2 (also displayed by DBFM and the device web interface).
+          - The migrated repository is 13HN2709/Galaxy-OS, with updated About date (30.12.2026), repository link, GitHub QR code, and web release link.
+          - Includes the development improvements through the previous repository's build #272: remote decoder integration, frequency-page/text-layout fixes and experimental MFSK16/MFSK32 (TEST) receive modes. MFSK64 is not enabled. The experimental modes still require real reception and stability tests; prior CI success is not a hardware test.
+          - The owner reported stable operation of the previously tested functions. Device verification of this release remains pending. Firmware slot/bootloader/recovery settings are unchanged.
+          - Historical release files v1.0 and v1.1 remain at https://github.com/firetvstick2k2-afk/Galaxy-OS/releases.
+
+          Install **exactly one** language app BIN using the existing DBFM installation method. All four are checked against the 3.5 MiB app-slot limit. These are app images, not full-flash images; do not overwrite bootloader, partitions or the other firmware slot. Retain a working fallback slot and consult the README. Verify SHA256SUMS.txt.
+          NOTES
+          printf '\nSource commit: %s\nVerified development build: #%s (identical BINs, no recompilation).\n' "$GITHUB_SHA" "$SOURCE_BUILD" >> notes.md
+          gh release create v1.2 --draft --target "$GITHUB_SHA" --title "Galaxy OS 1.2 (DE / EN / IT / RU)" --notes-file notes.md official/*.bin official/SHA256SUMS.txt
+
+      - name: Check complete draft before publishing as latest
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_id="$(gh release view v1.2 --json databaseId --jq .databaseId)"
+          [[ "$release_id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" > draft.json
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          release = json.loads(Path("draft.json").read_text())
+          if not release["draft"] or release["target_commitish"] != os.environ["GITHUB_SHA"]:
+              raise SystemExit("Draft is not for the verified commit")
+          root = Path("official")
+          files = {path.name: path for path in root.iterdir()}
+          assets = release["assets"]
+          if len(files) != 5 or len(assets) != 5 or {asset["name"] for asset in assets} != set(files):
+              raise SystemExit("Draft asset set incomplete")
+          for asset in assets:
+              data = files[asset["name"]].read_bytes()
+              if asset.get("digest") != "sha256:" + hashlib.sha256(data).hexdigest() or asset["size"] != len(data):
+                  raise SystemExit("Draft asset verification failed: " + asset["name"])
+          print("All five draft release assets verified.")
+          PY
+          gh release edit v1.2 --draft=false --latest
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v1.2" --jq '{tag_name,target_commitish,draft,prerelease,assets:[.assets[]|{name,size,digest}]}'

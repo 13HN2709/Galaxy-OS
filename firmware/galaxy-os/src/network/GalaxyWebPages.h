@@ -1122,7 +1122,7 @@ static const char pageUpdate[] PROGMEM=R"HTML(<H1>{{title}}</H1>
 <TR><TD CLASS="LABEL">{{web:CurrentVersion}}</TD><TD>{{version}}</TD></TR>
 <TR><TD CLASS="LABEL">{{web:UpdateMethod}}</TD><TD>{{web:ExternalDbfm}}</TD></TR>
 <TR><TD CLASS="LABEL">{{web:ImageLimit}}</TD><TD>3.5 MiB</TD></TR>
-<TR><TH COLSPAN="2" CLASS="HEADING"><A HREF="https://github.com/firetvstick2k2-afk/Galaxy-OS/releases">{{web:OpenReleases}}</A></TH></TR>
+<TR><TH COLSPAN="2" CLASS="HEADING"><A HREF="https://github.com/13HN2709/Galaxy-OS/releases">{{web:OpenReleases}}</A></TH></TR>
 </TABLE><P CLASS="SUB">{{web:UpdateHelp}}</P>)HTML";
 
 }

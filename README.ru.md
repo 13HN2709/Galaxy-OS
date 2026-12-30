@@ -1,4 +1,4 @@
-[🇩🇪 Deutsch](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.md) · [🇬🇧 English](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.en.md) · [🇮🇹 Italiano](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.it.md) · [🇷🇺 Русский](https://github.com/firetvstick2k2-afk/Galaxy-OS/blob/main/README.ru.md)
+[🇩🇪 Deutsch](https://github.com/13HN2709/Galaxy-OS/blob/main/README.md) · [🇬🇧 English](https://github.com/13HN2709/Galaxy-OS/blob/main/README.en.md) · [🇮🇹 Italiano](https://github.com/13HN2709/Galaxy-OS/blob/main/README.it.md) · [🇷🇺 Русский](https://github.com/13HN2709/Galaxy-OS/blob/main/README.ru.md)
 
 ## ⚠️ ВНИМАНИЕ: ПРОЧИТАЙТЕ ПЕРЕД ПРОШИВКОЙ!
 
@@ -11,19 +11,21 @@
 
 <img src="firmware/galaxy-os/assets/splash.png" alt="Заставка Galaxy OS" width="360">
 
-# Galaxy OS 1.1
+# Galaxy OS 1.2
 
 **Весь мир радиоприёма в маленьком устройстве.**
 
 **Самостоятельная прошивка, разработанная с нуля**, для ATS Mini V4 с ESP32-S3 и SI4732/4735.
 
-[![Версия](https://img.shields.io/badge/Version-1.1-269C5B)](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1)
+[![Версия](https://img.shields.io/badge/Version-1.2-269C5B)](https://github.com/13HN2709/Galaxy-OS/releases/tag/v1.2)
 [![Платформа](https://img.shields.io/badge/Platform-ESP32--S3-202A44)](docs/HARDWARE_INVENTORY.md)
-[![CI](https://github.com/firetvstick2k2-afk/Galaxy-OS/actions/workflows/galaxy-os-first-compile.yml/badge.svg?branch=dev%2Ffirst-build-preparation)](https://github.com/firetvstick2k2-afk/Galaxy-OS/actions/workflows/galaxy-os-first-compile.yml)
+[![CI](https://github.com/13HN2709/Galaxy-OS/actions/workflows/galaxy-os-first-compile.yml/badge.svg?branch=dev%2Ffirst-build-preparation)](https://github.com/13HN2709/Galaxy-OS/actions/workflows/galaxy-os-first-compile.yml)
 
-[**Загрузки прошивки**](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases) · [**Возможности**](#что-умеет-galaxy-os) · [**Разработка**](#как-всё-устроено) · [**Благодарности**](#благодарности)
+[**Загрузки прошивки**](https://github.com/13HN2709/Galaxy-OS/releases) · [**Возможности**](#что-умеет-galaxy-os) · [**Разработка**](#как-всё-устроено) · [**Благодарности**](#благодарности)
 
-**Galaxy OS 1.1:** [Четыре BIN DE · EN · IT · RU и контрольные суммы](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1). Официально опубликовано и проверено (сборка #230); [версия 1.0](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.0) остаётся доступной.
+**Galaxy OS 1.2:** [Четыре BIN DE · EN · IT · RU и контрольные суммы](https://github.com/13HN2709/Galaxy-OS/releases/tag/v1.2). Первый официальный релиз в новом репозитории. Исторические версии [1.0](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.0) и [1.1](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1) остаются в исходном репозитории.
+
+**Новое в 1.2:** актуальное состояние разработки до прежней сборки #272, включая улучшения отображения частоты, текста декодеров и приложения. MFSK16/MFSK32 включены как режимы TEST; реальные проверки приёма и стабильности ещё предстоят. MFSK64 не включён.
 
 </div>
 
@@ -186,9 +188,9 @@ Galaxy OS построена на модульном C++ для Arduino-ESP32. �
 
 ## Загрузка, аппаратная часть и состояние релиза
 
-**Galaxy OS 1.1** расширяет набор декодеров приёма, добавляет громкость во все меню Actions и устанавливает 80 МГц по умолчанию для Robo Rocky Waterfall. Для релиза используются только четыре BIN успешной CI того же коммита, без повторной компиляции. Дескриптор ESP показывает «GALAXY OS 1.1», в том числе в DBFM и веб-интерфейсе. [Исторический релиз 1.0](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.0) остаётся доступным.
+**Galaxy OS 1.2** расширяет набор декодеров приёма, добавляет громкость во все меню Actions и устанавливает 80 МГц по умолчанию для Robo Rocky Waterfall. Для релиза используются только четыре BIN успешной CI того же коммита, без повторной компиляции. Дескриптор ESP показывает «GALAXY OS 1.2», в том числе в DBFM и веб-интерфейсе. [Исторический релиз 1.0](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.0) остаётся доступным.
 
-[![Скачать прошивку](https://img.shields.io/badge/Download-Galaxy%20OS%20v1.1-1479D6?style=for-the-badge)](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1)
+[![Скачать прошивку](https://img.shields.io/badge/Download-Galaxy%20OS%20v1.2-1479D6?style=for-the-badge)](https://github.com/13HN2709/Galaxy-OS/releases/tag/v1.2)
 
 | | |
 | --- | --- |
@@ -202,15 +204,15 @@ Galaxy OS построена на модульном C++ для Arduino-ESP32. �
 ## ⚠️ Установка с DBFM (DualBoot Firmware Manager)
 
 > [!WARNING]
-> **Важно: Galaxy OS v1.1 оптимизирована для [GNBD DualBoot Firmware Manager (DBFM)](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot). Эталонное устройство — ATS Mini V4 с ESP32-S3 N16R8 (16 МБ flash и 8 МБ OPI PSRAM). Другие способы прошивки, загрузчики и аппаратные варианты недостаточно проверены и применяются без гарантий.**
+> **Важно: Galaxy OS v1.2 оптимизирована для [GNBD DualBoot Firmware Manager (DBFM)](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot). Эталонное устройство — ATS Mini V4 с ESP32-S3 N16R8 (16 МБ flash и 8 МБ OPI PSRAM). Другие способы прошивки, загрузчики и аппаратные варианты недостаточно проверены и применяются без гарантий.**
 
-**Почему размер разделов важен:** Каждый образ приложения 1.1 перед публикацией проверяется на соответствие пределу **3,5 МиБ (3 670 016 байт)**. Настройка flash 8 МБ в профиле сборки не означает физический объём flash или размер слота DBFM. Другие или меньшие слоты недостаточно проверены.
+**Почему размер разделов важен:** Каждый образ приложения 1.2 перед публикацией проверяется на соответствие пределу **3,5 МиБ (3 670 016 байт)**. Настройка flash 8 МБ в профиле сборки не означает физический объём flash или размер слота DBFM. Другие или меньшие слоты недостаточно проверены.
 
 ### Рекомендуемый способ установки (DBFM уже настроен):
 
 1. **Проверьте устройство, вариант PSRAM и установленную версию DBFM. Если DBFM ещё не настроен, сначала следуйте только [официальной документации DBFM](https://github.com/GNBD/ats-mini-dualboot/tree/v4.2.2-dualboot). BIN Galaxy OS не устанавливает загрузочный менеджер.**
 2. **Создайте резервную копию всей flash и важных настроек. Сохраните один заведомо рабочий слот прошивки нетронутым для возврата.**
-3. **Скачайте только один BIN нужного языка из [релиза v1.1](https://github.com/firetvstick2k2-afk/Galaxy-OS/releases/tag/v1.1) и проверьте контрольную сумму SHA256. Откройте DBFM, удерживая энкодер при включении. В DBFM v4.2.2 образ можно загрузить через меню OTA или веб-интерфейс DBFM в локальной сети Wi-Fi.**
+3. **Скачайте только один BIN нужного языка из [релиза v1.2](https://github.com/13HN2709/Galaxy-OS/releases/tag/v1.2) и проверьте контрольную сумму SHA256. Откройте DBFM, удерживая энкодер при включении. В DBFM v4.2.2 образ можно загрузить через меню OTA или веб-интерфейс DBFM в локальной сети Wi-Fi.**
 4. **В веб-интерфейсе откройте Firmware → Upload, выберите BIN и нужный свободный слот приложения (App0 или App1) либо слот, который сознательно решили перезаписать. До начала проверьте показанные размер и целевой слот.**
 5. **Дождитесь успешного завершения прошивки и не выключайте устройство в процессе. Затем загрузите Galaxy OS из нового слота. Если загрузка не удалась, воспользуйтесь сохранённым рабочим слотом через DBFM.**
 
@@ -243,7 +245,7 @@ Galaxy OS — независимый любительский проект, а �
 
 **От любителей радио для любителей радио.**
 
-Разработка, идеи и испытания устройств: [firetvstick2k2-afk](https://github.com/firetvstick2k2-afk) · ИИ-помощник: Robo Rocky 🤖
+Разработка, идеи и испытания устройств: [13HN2709](https://github.com/13HN2709) · ИИ-помощник: Robo Rocky 🤖
 
 Приятного знакомства с миром эфира!
 

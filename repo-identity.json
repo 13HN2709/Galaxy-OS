@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "project_id": "galaxy-os",
-  "canonical_repository": "firetvstick2k2-afk/Galaxy-OS",
-  "canonical_remote_https": "https://github.com/firetvstick2k2-afk/Galaxy-OS",
+  "canonical_repository": "13HN2709/Galaxy-OS",
+  "canonical_remote_https": "https://github.com/13HN2709/Galaxy-OS",
   "allowed_write_branches": [
     "dev/first-build-preparation"
   ],

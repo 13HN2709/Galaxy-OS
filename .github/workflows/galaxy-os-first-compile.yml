@@ -452,13 +452,13 @@ jobs:
 
       - name: Publish one release for all four language images
         id: publish_language_release
-        if: success()
+        if: success() && github.repository == '13HN2709/Galaxy-OS'
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: galaxy-os-build-${{ github.run_number }}
+          tag_name: galaxy-os-13hn2709-build-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: "Galaxy OS Build #${{ github.run_number }} (DE / EN / IT / RU)"
+          name: "Galaxy OS (13HN2709) Build #${{ github.run_number }} (DE / EN / IT / RU)"
           body: |
             Automatically built development firmware. Select exactly one language BIN:
             German (DE), English (EN), Italian (IT) or Russian (RU).
@@ -482,12 +482,12 @@ jobs:
       # An interrupted transfer may leave a partial release, as in #208.
       # Retry the same exact tag/commit/files once. The retry remains required.
       - name: Retry interrupted language release upload
-        if: steps.publish_language_release.outcome == 'failure'
+        if: steps.publish_language_release.outcome == 'failure' && github.repository == '13HN2709/Galaxy-OS'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: galaxy-os-build-${{ github.run_number }}
+          tag_name: galaxy-os-13hn2709-build-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: "Galaxy OS Build #${{ github.run_number }} (DE / EN / IT / RU)"
+          name: "Galaxy OS (13HN2709) Build #${{ github.run_number }} (DE / EN / IT / RU)"
           body: |
             Automatically built development firmware. Select exactly one language BIN:
             German (DE), English (EN), Italian (IT) or Russian (RU).

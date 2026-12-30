@@ -9,9 +9,9 @@ namespace GalaxyOsAboutText {
 inline constexpr const char kTitle[] = "GALAXY OS";
 inline constexpr const char kReceiver[] = "Allband Receiver";
 inline constexpr const char kHardware[] = "ATS Mini - ESP32-S3";
-inline constexpr const char kReleaseDate[] = "27.12.2026";
+inline constexpr const char kReleaseDate[] = "30.12.2026";
 inline constexpr const char kRepoUrlFirst[] = "https://github.com/";
-inline constexpr const char kRepoUrlSecond[] = "firetvstick2k2-afk/Galaxy-OS";
+inline constexpr const char kRepoUrlSecond[] = "13HN2709/Galaxy-OS";
 inline constexpr const char kCreditsTitle[] = "BUILT FROM SCRATCH";
 inline constexpr const char kThanksTitle[] = "SPECIAL THANKS TO";
 inline constexpr const char* kCredits[] = {
@@ -35,20 +35,20 @@ inline constexpr size_t kCreditCount = sizeof(kCredits)/sizeof(kCredits[0]);
 inline constexpr const char kAiCredit[] = "AI support: Robo-Rocky";
 static_assert(kCreditCount<=15,"Credits must fit the 170-pixel About page");
 
-// QR target: https://github.com/firetvstick2k2-afk (public account, not the repo).
+// QR target: https://github.com/13HN2709 (public account, not the repo).
 // Standard QR code generated offline (ReportLab QRCode, auto version, ECC M).
 // Bit x of row y is the dark module at column x. Regenerate this matrix if
 // the account URL changes. Nothing in the generated PNG needs to change.
-inline constexpr const char kQrUrl[] = "https://github.com/firetvstick2k2-afk";
+inline constexpr const char kQrUrl[] = "https://github.com/13HN2709";
 inline constexpr const char kQrLabel[] = "SCAN GITHUB";
 inline constexpr uint8_t kQrSize = 29;
 inline constexpr uint32_t kQrRows[] = {
-  0x1FDD217Fu, 0x10567F41u, 0x1744FC5Du, 0x17528B5Du, 0x174FE65Du,
-  0x105C5E41u, 0x1FD5557Fu, 0x00126500u, 0x1A4776EDu, 0x11D91827u,
-  0x0CB54252u, 0x117078A6u, 0x0602134Cu, 0x1C4EA69Cu, 0x1C5B487Au,
-  0x09F83302u, 0x0B1D0ED9u, 0x0E85BDA2u, 0x05D198E9u, 0x05C28FB8u,
-  0x07F7B2D2u, 0x1F177900u, 0x0B5A377Fu, 0x1B159341u, 0x05F3C65Du,
-  0x13AAC35Du, 0x14925F5Du, 0x0AB06241u, 0x087CF37Fu
+  0x1FD7837Fu, 0x1054C941u, 0x1748FE5Du, 0x174F0D5Du, 0x17463E5Du,
+  0x105A5841u, 0x1FD5557Fu, 0x001A7500u, 0x1A5B60EDu, 0x11C9912Fu,
+  0x0CA4D367u, 0x116CF712u, 0x06171EFBu, 0x1C5E2B95u, 0x1C58475Au,
+  0x09FCBFADu, 0x0B181DDDu, 0x0E862E82u, 0x05D414D1u, 0x05C79004u,
+  0x07F0AA56u, 0x1F16FD00u, 0x0B5D277Fu, 0x0B130D41u, 0x1DF0CC5Du,
+  0x0BAB575Du, 0x14919B5Du, 0x0AB13841u, 0x087B917Fu
 };
 static_assert(sizeof(kQrRows)/sizeof(kQrRows[0])==kQrSize,"QR rows must match module count");
 }

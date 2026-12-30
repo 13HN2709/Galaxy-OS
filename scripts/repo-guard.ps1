@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$expectedRepository = "firetvstick2k2-afk/Galaxy-OS"
+$expectedRepository = "13HN2709/Galaxy-OS"
 $expectedBranch = "dev/first-build-preparation"
 $protectedReference = "firetvstick2k2-afk/ats-mini-dev"
 

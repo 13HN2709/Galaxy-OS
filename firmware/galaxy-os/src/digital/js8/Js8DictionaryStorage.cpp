@@ -13,7 +13,7 @@
 #include "../../storage/StorageDiscovery.h"
 
 namespace {
-constexpr char url[]="https://raw.githubusercontent.com/firetvstick2k2-afk/Galaxy-OS/e018588e3529f01b21a5c37520c01b66d04e7d93/assets/js8/js8.jsc";
+constexpr char url[]="https://raw.githubusercontent.com/13HN2709/Galaxy-OS/e018588e3529f01b21a5c37520c01b66d04e7d93/assets/js8/js8.jsc";
 constexpr char tmp[]="/js8.jsc.download";
 constexpr uint8_t expected[]={
   0x99,0xf3,0xb5,0x84,0xf1,0x0b,0x74,0xb1,0x82,0x11,0xcd,0x68,0xb5,0xcc,0x10,0xbd,

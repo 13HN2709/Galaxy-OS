@@ -17,7 +17,7 @@
 namespace {
 
 constexpr std::string_view kProjectName = "GALAXY OS";
-constexpr std::string_view kProjectVersion = "1.1";
+constexpr std::string_view kProjectVersion = "1.2";
 
 static_assert(kProjectName.size() < sizeof(esp_app_desc_t::project_name),
               "Project name must fit in esp_app_desc_t::project_name");

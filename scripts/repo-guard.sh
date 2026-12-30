@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-EXPECTED_REPOSITORY="firetvstick2k2-afk/Galaxy-OS"
+EXPECTED_REPOSITORY="13HN2709/Galaxy-OS"
 EXPECTED_BRANCH="dev/first-build-preparation"
 PROTECTED_REFERENCE="firetvstick2k2-afk/ats-mini-dev"
 
