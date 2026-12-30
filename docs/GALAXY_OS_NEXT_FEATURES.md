@@ -145,3 +145,6 @@ Historischer Abgleich 24.12.: Andre erinnerte sich an den bereits besprochenen f
 ## 30.12.2026 – Empfangsqualität / Ampel je Decoder
 - [x] NAVTEX neue relative Q-Anzeige, Rot/Gelb/Grün und korrekte Frequenzeinheit auf Dev; [Befund und Audit sämtlicher anderer Modi](NAVTEX_RECEPTION_QUALITY.md). Kein kalibriertes HF-SNR, keine Änderung der Decoder-Entscheidungen.
 - [ ] CI und echter NAVTEX-Textempfang offen. CW-Tonlagen/Morse-Empfangshilfe ausdrücklich nächster Nutzerwunsch; RTTY und Olivia/Contestia danach. FT8 und FT4 nicht ändern.
+
+- [x] CW-Tonlagenhilfe und Q/Timingampel getrennt implementiert; [Details](CW_RECEPTION_GUIDANCE.md). Reine Telemetrie, keine Änderungen der Morse-Logik.
+- [ ] Nutzer wünscht echtes [RTTY Auto-Tuning](RTTY_AUTO_TUNING_PLAN.md) mit Baud/Shift/Polarität und manueller Alternative; nachfolgendes separates, referenzgeprüftes Paket.

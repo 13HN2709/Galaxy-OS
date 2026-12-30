@@ -17,6 +17,12 @@ public:
  bool locked() const { return lockHold > 0; }
  bool keyed() const { return key; }
  float pitchHz() const { return pitch; }
+ // UI observations only; never feed back into the existing envelope/timing decisions.
+ float toneContrast() const {return toneContrast_;}
+ float lastMarkMs() const {return nMarks?marks[nMarks-1]:0.0f;}
+ float lastGapMs() const {return lastGapMs_;}
+ uint32_t markSequence() const {return markSequence_;}
+ bool mixedTimingEvidence() const;
  int wpm() const { return nMarks ? (int)(1200.0f / dot + 0.5f) : 0; }
 private:
  static const int HOP=30, WIN=96, SPEC=256;
@@ -26,6 +32,8 @@ private:
  uint32_t n; float pitch, envCoeff; int lockHold; float peak, floor_; bool key;
  int stateHops, otherHops; float dot, marks[HISTORY]; int nMarks;
  float element[MAX_ELEMENTS]; int nElements; bool wordPending;
+ float toneContrast_=0,lastGapMs_=0;
+ uint32_t markSequence_=0;
 };
 }
 #endif

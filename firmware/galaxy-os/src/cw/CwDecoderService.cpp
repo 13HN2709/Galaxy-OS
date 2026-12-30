@@ -18,6 +18,7 @@ bool CwDecoderService::enter(bool wifiOff,bool remoteWifi){
   buffers_->decoder.ctx=this;buffers_->decoder.onChar=decodedChar;buffers_->decoder.reset();
   for(size_t i=0;i<kWindow;++i)buffers_->window[i]=0.5f-0.5f*cosf(6.28318530718f*(i+0.5f)/kWindow);
   spectrumEnabled_=false;signal_=false;audioLevel_=0;wpm_=0;lastToneMs_=lastUiMs_=lastSpectrumMs_=0;
+  qualityFreshness_.reset(0,0);invalidateQuality();
   shownText_[0]=0;memset(bins_,0,sizeof(bins_));
   pinMode(11,INPUT);
   active_.store(true);running_.store(true);
@@ -67,7 +68,7 @@ void CwDecoderService::decodedChar(void* c,char value){
 }
 void CwDecoderService::consume(const int16_t* samples,size_t count){
   if(!active()||!lock_||xSemaphoreTake(lock_,0)!=pdTRUE)return;
-  auto& b=*buffers_;b.decoder.process(samples,count);
+  auto& b=*buffers_;b.decoder.process(samples,count);++b.telemetryBlocks;
   for(size_t i=0;i<count;++i){
     const float value=samples[i];
     if(spectrumEnabled_&&b.spectrumCount<kWindow)b.spectrum[b.spectrumCount++]=(value-b.dc)/2048.0f;
@@ -85,7 +86,13 @@ void CwDecoderService::resetDecoder(){
   if(!active()||!lock_)return;
   if(xSemaphoreTake(lock_,pdMS_TO_TICKS(20))!=pdTRUE)return;
   buffers_->decoder.reset();buffers_->text[0]=shownText_[0]=0;wpm_=0;signal_=false;lastToneMs_=0;
+  qualityFreshness_.reset(buffers_->telemetryBlocks,buffers_->decoder.markSequence());invalidateQuality();
   xSemaphoreGive(lock_);
+}
+void CwDecoderService::invalidateQuality(){
+  // UI-only invalidation (e.g. after BFO rotation). Never reset the decoder here.
+  qualityFreshness_.invalidate();qualityFresh_=toneLock_=timingReady_=false;
+  quality_=0;pitchHz_=lastMarkMs_=lastGapMs_=0;
 }
 void CwDecoderService::setSpectrum(bool enabled){
   if(!active()||!lock_)return;
@@ -98,11 +105,22 @@ void CwDecoderService::update(uint32_t now){
   const bool spectrumTick=spectrumEnabled_&&now-lastSpectrumMs_>=33;
   if(!updateText&&!spectrumTick)return;
   float frame[kWindow];bool spectrumReady=false;
-  if(xSemaphoreTake(lock_,0)!=pdTRUE)return;
+  if(xSemaphoreTake(lock_,0)!=pdTRUE){
+    if(updateText){qualityFresh_=qualityFreshness_.fresh(now);if(!qualityFresh_){quality_=0;toneLock_=timingReady_=false;pitchHz_=0;}else if(!qualityFreshness_.recentTiming(now))timingReady_=false;}
+    return;
+  }
   if(updateText){
     lastUiMs_=now;memcpy(shownText_,buffers_->text,sizeof(shownText_));
     wpm_=buffers_->decoder.wpm();if(buffers_->decoder.keyed())lastToneMs_=now;
     signal_=lastToneMs_&&now-lastToneMs_<1200;audioLevel_=buffers_->level;
+    auto& d=buffers_->decoder;
+    qualityFreshness_.observe(buffers_->telemetryBlocks,d.markSequence(),now);
+    qualityFresh_=qualityFreshness_.fresh(now);toneLock_=qualityFresh_&&d.locked();
+    quality_=qualityFresh_?CwQuality::percent(d.toneContrast()):0;
+    pitchHz_=toneLock_?static_cast<uint16_t>(d.pitchHz()+0.5f):0;
+    timingReady_=toneLock_&&d.mixedTimingEvidence()&&qualityFreshness_.recentTiming(now);
+    lastMarkMs_=qualityFresh_?CwQuality::milliseconds(d.lastMarkMs()):0;
+    lastGapMs_=qualityFresh_?CwQuality::milliseconds(d.lastGapMs()):0;
   }
   if(spectrumTick&&buffers_->spectrumCount==kWindow){
     lastSpectrumMs_=now;

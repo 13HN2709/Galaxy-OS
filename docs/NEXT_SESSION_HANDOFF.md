@@ -1319,3 +1319,5 @@ Keine Decoderänderungen. ATS Mini Dev bleibt read-only. Keine Actions, Builds, 
 
 
 - [x] NAVTEX real kein gültiger Text auf 489 kHz USB trotz erkannter Tonpaar-Suche; relativer Q-Balken und Empfangsampel auf Dev vorbereitet, [Dokumentation](NAVTEX_RECEPTION_QUALITY.md). Link zu Tests und Audit aller übrigen Modi; CW-Tonlagen als nächster Schwerpunkt. Main/v1.2 unverändert, keine manuellen Tests.
+
+- [x] CW-Empfangshilfe / Tonlagen und relative Qualität auf Dev vorbereitet; [CW-Details](CW_RECEPTION_GUIDANCE.md). Kein Beweis für richtiges CW bei wiederholten E. [RTTY AUTO](RTTY_AUTO_TUNING_PLAN.md) ist nächster ausdrücklicher Nutzerwunsch; nicht umgesetzt. CI und echte Empfangstests offen.

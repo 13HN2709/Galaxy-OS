@@ -1034,3 +1034,9 @@ Die verbindliche, konsolidierte Arbeitsübergabe liegt in `docs/NEXT_SESSION_HAN
 - [x] Echter Versuch am Mini: 489 kHz USB, SIGNAL SITOR-B, TXT 000; keine Dekodierung bestätigt. Binärbalken und falsche kHz-Formatierung im Code identifiziert. Nutzer fordert relative Empfangsqualität und Ampel, FT8/FT4 ausgenommen.
 - [x] [NAVTEX-Qualitätsanzeige und Audit der übrigen Decoder](NAVTEX_RECEPTION_QUALITY.md) implementiert/dokumentiert. Reine Beobachtung vorhandener FFT-Kandidaten/Rauschschätzung, relativer Q-Balken plus rot/gelb/grün für tatsächlichen Lock/Sync, Block-Frische und korrekte kHz-Anzeige. Demodulator-, Audio-/ADC-/Tuner-/Decoder-Entscheidung unverändert; übrige Layouts/Decoder inklusive RTTY-UI und FT8/FT4 unverändert. Host-Test in automatisch ausgelöster CI vorbereitet, nicht manuell ausgeführt.
 - [ ] Vier Sprach-BINs/CI und Gerätetest; Nutzer wünscht CW als nächsten Schwerpunkt (Tonlage, falsche einzelne E). Weitere Modi nach Audit getrennt prüfen. Main unverändert.
+
+
+## 30.12.2026 – CW Tonlagenhilfe / RTTY Auto-Tuning
+- [x] Nutzer hört CW klar, Decoder häufig einzelne E. [CW-Empfangshilfe](CW_RECEPTION_GUIDANCE.md) auf Dev: echte relative Tonqualität, beobachtete Tonlage und aktuelle Mark/Pausenlängen, Rot/Gelb/Grün nur bei konservativer frischer Timing-Evidenz (kein CRC-Textversprechen), BFO-Invaliderung nur UI, DSP-Entscheidungen unverändert, bisheriges Spektrum und Bedienung erhalten. Neuer CI-Hosttest vorbereitet.
+- [x] Nutzer RTTY-Foto 3607 kHz / 45,45 Bd / TXT 082 unlesbarer Text; vollständiges AUTO Baud/Shift/Polarität gewünscht, nicht bloß BFO. [RTTY-Auto-Tuning-Plan](RTTY_AUTO_TUNING_PLAN.md) dokumentiert, noch nicht implementiert.
+- [ ] #6 NAVTEX und nächster kombinierter CW-Dev-Build, vier Sprach-BINs und echter Gerätetest. FT8/FT4 unverändert, Main bleibt `e2b67a188cde67489ad45ece8d5723f8b4a0bd9f`. Keine manuelle CI/Flash/Testausführung.

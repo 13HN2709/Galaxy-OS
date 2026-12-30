@@ -4,6 +4,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include "NewCWDecoder.h"
+#include "CwReceptionQuality.h"
 
 // Dedicated ATS 6 kHz CW acquisition. The existing shared 4 kHz capture
 // and all FTX engine/worker code remain unchanged.
@@ -24,6 +25,14 @@ public:
   bool signal()const{return signal_;}
   uint16_t audioLevel()const{return audioLevel_;}
   int wpm()const{return wpm_;}
+  uint8_t quality()const{return quality_;}
+  bool qualityFresh()const{return qualityFresh_;}
+  bool toneLock()const{return toneLock_;}
+  bool timingReady()const{return timingReady_;}
+  uint16_t pitchHz()const{return pitchHz_;}
+  uint16_t lastMarkMs()const{return lastMarkMs_;}
+  uint16_t lastGapMs()const{return lastGapMs_;}
+  void invalidateQuality();
 private:
   static constexpr uint32_t kSampleRate=6000;
   static constexpr size_t kBlock=30,kText=192,kWindow=256;
@@ -34,7 +43,7 @@ private:
     float window[kWindow]{};
     size_t spectrumCount=0;
     float dc=2048.0f,devSum=0;
-    uint32_t devCount=0;
+    uint32_t devCount=0,telemetryBlocks=0;
     uint16_t level=0;
   };
   static void taskEntry(void* context);
@@ -50,5 +59,9 @@ private:
   uint8_t bins_[32]{};
   uint16_t audioLevel_=0;
   int wpm_=0;
+  uint8_t quality_=0;
+  bool qualityFresh_=false,toneLock_=false,timingReady_=false;
+  uint16_t pitchHz_=0,lastMarkMs_=0,lastGapMs_=0;
+  CwQuality::Freshness qualityFreshness_{};
   uint32_t lastUiMs_=0,lastToneMs_=0,lastSpectrumMs_=0;
 };

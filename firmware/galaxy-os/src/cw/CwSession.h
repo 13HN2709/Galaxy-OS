@@ -12,7 +12,9 @@ struct View {
   uint8_t action=0,preset=0,volume=0;
   uint32_t frequency=0;
   int bfo=0,wpm=0;
-  uint16_t level=0;
+  uint16_t level=0,pitchHz=0,lastMarkMs=0,lastGapMs=0;
+  uint8_t quality=0;
+  bool qualityFresh=false,toneLock=false,timingReady=false;
   const char* text="";
   const uint8_t* bins=nullptr;
   const char* error="";
@@ -41,6 +43,8 @@ public:
     v.spectrum=decoderSpectrum_;v.signal=service.signal();v.busy=applyKind_!=ApplyKind::None||previewPending_;
     v.action=action_;v.preset=preset_;v.volume=radio.volume();v.frequency=radio.snapshot().frequencyKHz;
     v.bfo=radio.bfoOffsetHz();v.wpm=service.wpm();v.level=service.audioLevel();v.text=service.text();v.bins=service.spectrumBins();v.error=error_;
+    v.quality=service.quality();v.qualityFresh=service.qualityFresh();v.toneLock=service.toneLock();v.timingReady=service.timingReady();
+    v.pitchHz=service.pitchHz();v.lastMarkMs=service.lastMarkMs();v.lastGapMs=service.lastGapMs();
     return v;
   }
   bool close(RadioCore& radio,CwDecoderService& service){
@@ -97,6 +101,7 @@ public:
       if(ManualTuning::ssb(radio.snapshot().modulation)){
         const int32_t bfo=static_cast<int32_t>(radio.bfoOffsetHz())+static_cast<int32_t>(delta)*10;
         radio.setBfoOffsetHz(static_cast<int16_t>(constrain(bfo,-16000,16000)));
+        service.invalidateQuality(); // reset only presentation confidence after tuning
       }
       return;
     }

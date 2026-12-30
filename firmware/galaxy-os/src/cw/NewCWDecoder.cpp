@@ -1,6 +1,7 @@
 // CW decoder implementation derived from Amberwave 2.41-beta.4.
 // Copyright (c) 2025 ESP32-SI4732 Radio. MIT License; see repository LICENSE.
 #include "NewCWDecoder.h"
+#include "CwReceptionQuality.h"
 #include <math.h>
 #include <string.h>
 namespace cw {
@@ -29,6 +30,7 @@ void Decoder::reset(){
  for(int b=0;b<BINS;b++){coeff[b]=2.0f*cosf(TWO_PI_F*(PITCH_LO+b*PITCH_STEP)/SAMPLE_RATE);spec[b]=0;}
  n=0;pitch=700;envCoeff=2.0f*cosf(TWO_PI_F*pitch/SAMPLE_RATE);lockHold=0;peak=floor_=0;
  key=false;stateHops=otherHops=0;dot=80;nMarks=nElements=0;wordPending=false;
+ toneContrast_=lastGapMs_=0;markSequence_=0;
 }
 void Decoder::process(const int16_t*samples,size_t count){
  for(size_t i=0;i<count;i++){ring[n&(SPEC-1)]=samples[i];n++;if(n>=SPEC&&!(n&(SPEC/2-1)))searchPitch();if(n>=WIN&&!(n%HOP))envelope();}
@@ -37,7 +39,7 @@ void Decoder::searchPitch(){
  float sorted[BINS];int best=0;
  for(int b=0;b<BINS;b++){float p=goertzel(ring,SPEC,n,specWin,SPEC,coeff[b]);spec[b]+=0.06f*(p-spec[b]);if(spec[b]>spec[best])best=b;int j=b;for(;j>0&&sorted[j-1]>spec[b];j--)sorted[j]=sorted[j-1];sorted[j]=spec[b];}
  if(n<6*SPEC)return;
- float noise=sorted[BINS/3]+1.0f;int cur=(int)((pitch-PITCH_LO)/PITCH_STEP+0.5f);if(cur<0)cur=0;if(cur>=BINS)cur=BINS-1;
+ float noise=sorted[BINS/3]+1.0f;toneContrast_=spec[best]/noise;int cur=(int)((pitch-PITCH_LO)/PITCH_STEP+0.5f);if(cur<0)cur=0;if(cur>=BINS)cur=BINS-1;
  if(spec[best]>7.0f*noise){bool same=best>=cur-2&&best<=cur+2;if(same||!locked()||spec[best]>2.5f*spec[cur]){
  float d=0;if(best>0&&best<BINS-1){float a=sqrtf(spec[best-1]),m=sqrtf(spec[best]),c=sqrtf(spec[best+1]);float den=a-2*m+c;if(den<0)d=0.5f*(a-c)/den;}
  float f=PITCH_LO+(best+d)*PITCH_STEP;pitch=same?pitch+0.3f*(f-pitch):f;envCoeff=2.0f*cosf(TWO_PI_F*pitch/SAMPLE_RATE);lockHold=LOCK_HOPS;}}
@@ -50,11 +52,12 @@ void Decoder::envelope(){
  bool open=lockHold>0&&peak>3.5f*floor_+8.0f;if(lockHold>0)lockHold--;
  float level=floor_+(peak-floor_)*(key?0.40f:0.55f);bool now=open&&env>level;
  int need=(int)(0.3f*dot/5.0f+0.5f);if(need<2)need=2;if(need>6)need=6;
- if(now==key){stateHops+=otherHops+1;otherHops=0;}else if(++otherHops>=need){if(key)addMark(stateHops*5.0f);key=now;stateHops=otherHops;otherHops=0;}
+ if(now==key){stateHops+=otherHops+1;otherHops=0;}else if(++otherHops>=need){if(key)addMark(stateHops*5.0f);else if(nMarks)lastGapMs_=stateHops*5.0f;key=now;stateHops=otherHops;otherHops=0;}
  if(!key)silence(stateHops*5.0f);
 }
 void Decoder::addMark(float ms){
  if(ms<0.35f*dot||ms<18.0f||ms>6*DOT_MAX)return;
+ ++markSequence_; // UI observation of the existing accepted mark; no change to classification.
  if(nMarks==HISTORY)memmove(marks,marks+1,(HISTORY-1)*sizeof(marks[0]));else nMarks++;marks[nMarks-1]=ms;
  float lo=marks[0],hi=marks[0],sum=0;for(int i=0;i<nMarks;i++){if(marks[i]<lo)lo=marks[i];if(marks[i]>hi)hi=marks[i];sum+=marks[i];}
  if(hi>2.0f*lo){float split=sqrtf(lo*hi),units=0;for(int i=0;i<nMarks;i++)units+=marks[i]>split?marks[i]/3.0f:marks[i];dot=units/nMarks;}
@@ -62,6 +65,7 @@ void Decoder::addMark(float ms){
  if(dot<DOT_MIN)dot=DOT_MIN;if(dot>DOT_MAX)dot=DOT_MAX;
  if(nElements<MAX_ELEMENTS)element[nElements]=ms;nElements++;
 }
+bool Decoder::mixedTimingEvidence() const {return CwQuality::mixedTiming(marks,static_cast<size_t>(nMarks),dot);}
 void Decoder::silence(float ms){
  if(nElements&&ms>=2.0f*dot){if(nElements<MAX_ELEMENTS){char code[MAX_ELEMENTS];for(int i=0;i<nElements;i++)code[i]=element[i]>2.0f*dot?'-':'.';code[nElements]=0;char c='*';for(const auto&m:MORSE)if(!strcmp(m.code,code)){c=m.c;break;}if(onChar)onChar(ctx,c);wordPending=true;}nElements=0;}
  if(wordPending&&!nElements&&ms>=5.0f*dot){wordPending=false;if(onChar)onChar(ctx,' ');}
