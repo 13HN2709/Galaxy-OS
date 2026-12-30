@@ -38,6 +38,9 @@ inline const char* error(const char* original){
   if(std::strcmp(original,"RECEIVER RESTORE FAILED")==0)return ErrReceiverRestore;
   if(std::strcmp(original,"CW PRESET FAILED")==0)return ErrCWPreset;
   if(std::strcmp(original,"CW PRESET INVALID")==0)return ErrCWInvalid;
+  if(std::strcmp(original,"CW BANDWIDTH FAILED")==0)return ErrCWBandwidth;
+  if(std::strcmp(original,"CW BANDWIDTH RESTORE FAILED")==0)return ErrCWBandwidthRestore;
+  if(std::strcmp(original,"CW BANDWIDTH REQUIRES SSB")==0)return ErrCWBandwidthSsb;
   if(std::strcmp(original,"RTTY PRESET FAILED")==0)return ErrRTTYPreset;
   if(std::strcmp(original,"RTTY PRESET INVALID")==0)return ErrRTTYInvalid;
   if(std::strcmp(original,"NAVTEX PRESET FAILED")==0)return ErrNAVTEXPreset;

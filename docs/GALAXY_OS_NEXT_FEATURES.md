@@ -155,3 +155,6 @@ Historischer Abgleich 24.12.: Andre erinnerte sich an den bereits besprochenen f
 - [x] #8 vollständig veröffentlicht; RTTY-AUTO-Hostdiagnose 8/8 korrekt. RDS UTC in der Praxis ohne WLAN und beim Übergang zu JS8 auf #8 bestätigt; realer Textempfang noch nicht. 
 - [x] Zwei Spalten JS8-Empfangsdiagnostik WIN/OK/DROP und letzter CAND/CRC/DEC vorbereitet. Chat bleibt unverändert. RTTY sequentielles, unabhängiges 8-s-Sweep-Suchmodell mit Wiederholungsbestätigung, Störtests vorbereitet, kein aktiver Geräte-AUTO. 
 - [ ] Neue CI/Hostdiagnose prüfen, dann Geräte-AUTO opt-in kontrolliert integrieren. Reale JS8-Sekundengenauigkeit und Empfang, NAVTEX/CW/RTTY-Feldtests offen. FT8/FT4 nicht ändern.
+
+- [x] CW Actions auf Nutzerwunsch vier schmale SSB-Bandbreiten vorgesehen (0.5/1.0/1.2/2.2 kHz); nur vorhandene Receiver-API, Restore bei Exit, keine DSP-Änderung. [CW-Feldtest/Bandbreite](CW_RECEPTION_GUIDANCE.md).
+- [ ] Hosttests/CI und realer CW-Aufnahme-/Bandbreitenvergleich, weitere Empfangsampeln nur nach belastbaren Beobachtungen.

@@ -116,6 +116,14 @@ jobs:
             firmware/galaxy-os/src/cw/NewCWDecoder.cpp -o "$RUNNER_TEMP/cw-quality-host"
           "$RUNNER_TEMP/cw-quality-host"
 
+      - name: Verify CW narrow bandwidth menu and session restoration (four locale host tests)
+        run: |
+          for lang in 0 1 2 3; do
+            g++ -std=c++17 -O2 -Wall -Wextra -pedantic -DGALAXY_LOCALE="$lang" \
+              firmware/galaxy-os/tests/cw_bandwidth_host_test.cpp -o "$RUNNER_TEMP/cw-bandwidth-host-$lang"
+            "$RUNNER_TEMP/cw-bandwidth-host-$lang"
+          done
+
       - name: Verify RTTY reception quality presentation telemetry (host only)
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -pedantic \

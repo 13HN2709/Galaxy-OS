@@ -67,10 +67,10 @@ template<class Canvas> void draw(Canvas& c,const CwSession::View& v){
     }
     CwMenuUi::draw(c,GalaxyLocale::DecoderText::CwFreq,labels,nullptr,count>10?10:count,v.preset,GalaxyLocale::DecoderText::TurnSelect,GalaxyLocale::DecoderText::ClickTune,v.busy?GalaxyLocale::DecoderText::Tuning:v.preset==0?GalaxyLocale::DecoderText::Current:GalaxyLocale::DecoderText::Preset);
   }else{
-    const char* labels[kActionCount]={GalaxyLocale::DecoderText::CwFreq,GalaxyLocale::DecoderText::Volume,GalaxyLocale::DecoderText::ClearText,GalaxyLocale::DecoderText::Reset,GalaxyLocale::DecoderText::Spectrum,GalaxyLocale::DecoderText::Back,GalaxyLocale::DecoderText::ExitCw};
+    const char* labels[kActionCount]={GalaxyLocale::DecoderText::CwFreq,GalaxyLocale::DecoderText::Volume,GalaxyLocale::MenuText::Bandwidth,GalaxyLocale::DecoderText::ClearText,GalaxyLocale::DecoderText::Reset,GalaxyLocale::DecoderText::Spectrum,GalaxyLocale::DecoderText::Back,GalaxyLocale::DecoderText::ExitCw};
     char volume[12];snprintf(volume,sizeof(volume),"%u / 63",static_cast<unsigned>(v.volume));
-    const char* values[kActionCount]={nullptr,volume,nullptr,nullptr,v.spectrum?GalaxyLocale::DecoderText::On:GalaxyLocale::DecoderText::Off,nullptr,nullptr};
-    CwMenuUi::draw(c,GalaxyLocale::DecoderText::CwActions,labels,values,kActionCount,v.action,v.editing?GalaxyLocale::DecoderText::TurnVolume:GalaxyLocale::DecoderText::TurnSelect,v.editing?GalaxyLocale::DecoderText::ClickDone:GalaxyLocale::DecoderText::ClickOpen,v.error&&v.error[0]?GalaxyLocale::DecoderText::error(v.error):nullptr,true);
+    const char* values[kActionCount]={nullptr,volume,v.bandwidthSsb?CwBandwidth::label(v.bandwidth):"SSB",nullptr,nullptr,v.spectrum?GalaxyLocale::DecoderText::On:GalaxyLocale::DecoderText::Off,nullptr,nullptr};
+    CwMenuUi::draw(c,GalaxyLocale::DecoderText::CwActions,labels,values,kActionCount,v.action,v.editing?(v.action==ActionBandwidth?GalaxyLocale::DecoderText::TurnChange:GalaxyLocale::DecoderText::TurnVolume):GalaxyLocale::DecoderText::TurnSelect,v.editing?GalaxyLocale::DecoderText::ClickDone:GalaxyLocale::DecoderText::ClickOpen,v.error&&v.error[0]?GalaxyLocale::DecoderText::error(v.error):nullptr,true);
   }
 }
 }

@@ -1,15 +1,18 @@
 #pragma once
 #include "CwDecoderService.h"
+#include "CwBandwidth.h"
 #include "../programmes/ManualTuning.h"
 #include "../radio/DecoderFrequencyList.h"
 
 namespace CwSession {
-constexpr uint8_t kPage=21,kActionCount=7;
+constexpr uint8_t kPage=21,kActionCount=8;
+enum Action:uint8_t{ActionFrequencies=0,ActionVolume=1,ActionBandwidth=2,ActionClearText=3,ActionReset=4,ActionSpectrum=5,ActionBack=6,ActionExit=7};
 enum class Stage:uint8_t{Idle,Starting,Active,Closing,Error};
 struct View {
   Stage stage=Stage::Idle;
   bool actions=false,editing=false,presets=false,spectrum=false,signal=false,busy=false;
-  uint8_t action=0,preset=0,volume=0;
+  uint8_t action=0,preset=0,volume=0,bandwidth=0;
+  bool bandwidthSsb=false;
   uint32_t frequency=0;
   int bfo=0,wpm=0;
   uint16_t level=0,pitchHz=0,lastMarkMs=0,lastGapMs=0;
@@ -34,7 +37,7 @@ public:
     remoteWifi_=remoteWifi;stage_=Stage::Starting;startAt_=now;volumeBefore_=radio.volume();volumeChanged_=false;
     actions_=editing_=presets_=decoderSpectrum_=false;action_=preset_=0;
     previewValid_=previewPending_=previewActive_=false;applyKind_=ApplyKind::None;closing_=false;
-    error_="";return true;
+    bandwidth_.begin(radio.ssbBandwidthChoice());error_="";return true;
   }
   Stage stage()const{return stage_;}
   bool setRemoteVolume(RadioCore& radio,uint8_t value){if(!remoteWifi_||stage_!=Stage::Active||value>63||!radio.setVolume(value))return false;volumeChanged_=true;return true;}
@@ -42,6 +45,7 @@ public:
     View v;v.stage=stage_;v.actions=actions_;v.editing=editing_;v.presets=presets_;
     v.spectrum=decoderSpectrum_;v.signal=service.signal();v.busy=applyKind_!=ApplyKind::None||previewPending_;
     v.action=action_;v.preset=preset_;v.volume=radio.volume();v.frequency=radio.snapshot().frequencyKHz;
+    v.bandwidthSsb=ManualTuning::ssb(radio.snapshot().modulation);v.bandwidth=radio.ssbBandwidthChoice();
     v.bfo=radio.bfoOffsetHz();v.wpm=service.wpm();v.level=service.audioLevel();v.text=service.text();v.bins=service.spectrumBins();v.error=error_;
     v.quality=service.quality();v.qualityFresh=service.qualityFresh();v.toneLock=service.toneLock();v.timingReady=service.timingReady();
     v.pitchHz=service.pitchHz();v.lastMarkMs=service.lastMarkMs();v.lastGapMs=service.lastGapMs();
@@ -77,7 +81,7 @@ public:
       }else if(closing_){startRestore(radio);return false;}
       else if(kind==ApplyKind::Commit){
         if(!radio.restoreAudioOutputState(original_.audio)){error_="AUDIO RESTORE FAILED";startRestore(radio);return false;}
-        previewValid_=previewActive_=previewPending_=false;presets_=false;service.resetDecoder();
+        previewValid_=previewActive_=previewPending_=false;presets_=false;bandwidth_.begin(radio.ssbBandwidthChoice());service.resetDecoder();
       }else{
         previewActive_=true;
         if(!radio.restoreAudioOutputState(original_.audio)){error_="PREVIEW AUDIO FAILED";startRestore(radio);return false;}
@@ -87,6 +91,7 @@ public:
     if(stage_==Stage::Closing){
       if(previewValid_){startRestore(radio);return false;}
       if(!service.retire())return false;
+      if(!bandwidth_.restore(radio,ManualTuning::ssb(radio.snapshot().modulation))){fail("CW BANDWIDTH RESTORE FAILED");return false;}
       if(!restoreVolume(radio)){fail("VOLUME RESTORE FAILED");return false;}
       stage_=Stage::Idle;return true;
     }
@@ -110,7 +115,16 @@ public:
       preset_=wrap(preset_,delta>0?1:-1,presetCount()+1);
       previewPending_=preset_!=0;previewAt_=now;return;
     }
-    if(editing_){const int next=constrain(static_cast<int>(radio.volume())+delta,0,63);if(radio.setVolume(next))volumeChanged_=true;return;}
+    if(editing_){
+      if(action_==ActionVolume){const int next=constrain(static_cast<int>(radio.volume())+delta,0,63);if(radio.setVolume(next))volumeChanged_=true;}
+      else if(action_==ActionBandwidth){
+        const auto result=bandwidth_.edit(radio,ManualTuning::ssb(radio.snapshot().modulation),delta);
+        if(result==CwBandwidth::Result::Applied){error_="";service.invalidateQuality();}
+        else if(result==CwBandwidth::Result::Failed)error_="CW BANDWIDTH FAILED";
+        else if(result==CwBandwidth::Result::RequiresSsb)error_="CW BANDWIDTH REQUIRES SSB";
+      }
+      return;
+    }
     action_=wrap(action_,delta,kActionCount);
   }
   void click(RadioCore& radio,CwDecoderService& service){
@@ -121,21 +135,24 @@ public:
       if(!preset_){previewPending_=false;startRestore(radio);}
       else{previewPending_=false;if(previewActive_&&appliedPreset_==preset_){
         if(!radio.restoreAudioOutputState(original_.audio)){error_="AUDIO RESTORE FAILED";startRestore(radio);return;}
-        previewActive_=previewValid_=false;presets_=false;service.resetDecoder();
+        previewActive_=previewValid_=false;presets_=false;bandwidth_.begin(radio.ssbBandwidthChoice());service.resetDecoder();
       }else beginPreset(radio,true);}
       return;
     }
     if(editing_){editing_=false;return;}
     switch(action_){
-      case 0:
+      case ActionFrequencies:
         if(!ManualTuning::captureState(radio,original_)){error_="RADIO STATE UNAVAILABLE";return;}
         previewValid_=true;previewPending_=previewActive_=false;presets_=true;preset_=0;break;
-      case 1:editing_=true;break;
-      case 2:service.clearText();break;
-      case 3:service.resetDecoder();break;
-      case 4:service.setSpectrum(!decoderSpectrum_);decoderSpectrum_=service.spectrumEnabled();break;
-      case 5:actions_=false;break;
-      case 6:close(radio,service);break;
+      case ActionVolume:editing_=true;break;
+      case ActionBandwidth:
+        if(!ManualTuning::ssb(radio.snapshot().modulation)){error_="CW BANDWIDTH REQUIRES SSB";break;}
+        error_="";editing_=true;break;
+      case ActionClearText:service.clearText();break;
+      case ActionReset:service.resetDecoder();break;
+      case ActionSpectrum:service.setSpectrum(!decoderSpectrum_);decoderSpectrum_=service.spectrumEnabled();break;
+      case ActionBack:actions_=false;break;
+      case ActionExit:close(radio,service);break;
     }
   }
 private:
@@ -148,6 +165,7 @@ private:
   uint32_t startAt_=0,previewAt_=0;
   const char* error_="";
   ManualTuning::State original_{};ManualTuning::Apply apply_;
+  CwBandwidth::Session bandwidth_;
   static uint8_t wrap(uint8_t index,int delta,int count){int n=(static_cast<int>(index)+delta)%count;return static_cast<uint8_t>(n<0?n+count:n);}
   void fail(const char* msg){error_=msg;stage_=Stage::Error;}
   bool restoreVolume(RadioCore& radio){if(!volumeChanged_)return true;if(!radio.setVolume(volumeBefore_))return false;volumeChanged_=false;return true;}

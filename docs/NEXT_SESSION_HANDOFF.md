@@ -1332,3 +1332,7 @@ Keine Decoderänderungen. ATS Mini Dev bleibt read-only. Keine Actions, Builds, 
 - [ ] Nächsten automatisch ausgelösten Dev-Run prüfen: Pflicht-Host-Canvas 4 Sprachen und Formatter/JS8-Regression, RTTY-AUTO-Diagnose getrennt anhand tatsächlicher Logs, 4 BINs+SHA256SUMS. Danach kontrollierte Geräte-AUTO-Integration, weitere reale Empfangstests. Main bleibt e2b67a188cde67489ad45ece8d5723f8b4a0bd9f. Keine manuelle CI/Flash/Testausführung.
 
 - [x] 23:58 MEZ: [Audioanalyse der vermeintlichen JS8-Töne](JS8_RX_IMPLEMENTATION.md) auf #8, 44,65 s Aufnahme in AUTO: drei FT8-Signale mit jeweils vollständigem 21/21-Pilotmuster nachgewiesen; kein bestätigter JS8-Rahmen. Keine Payload dekodiert, keine Audiodateien im Repo. #9 unverändert, echte JS8-/Sekundengenauigkeitstests offen.
+
+## 31.12.2026 – CW Actions Bandbreite
+- [x] Nutzer auf #8: auf einer Frequenz klarer CW-Ton aber Ampel rot/WPM M/P --, auf anderer bei Rauschen gelb/grün. Teleskop-CB-Antenne subjektiv besser. CW-Actions erhält auf ausdrücklichen Wunsch 0.5/1.0/1.2/2.2 kHz per vorhandener SSB-Filter-API, breiterer Radio-Filter angezeigt aber nicht auswählbar; SSB-Guard, editieren ohne Decoderneustart, nach Exit vorheriger Filter wiederhergestellt, bestätigtes Preset setzt neue Basis. Anzeigevertrauen invalidiert, Audio-/CW-DSP/FT8/FT4 unverändert. [Details und Testplan](CW_RECEPTION_GUIDANCE.md).
+- [ ] Automatisch ausgelöste CI, echte Geräteprüfung; Main v1.2 unverändert. #9 JS8-Diagnosebuild läuft separat; RTTY-AUTO noch Host-only bis tatsächlicher Nachweis.
