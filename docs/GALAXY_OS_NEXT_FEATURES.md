@@ -129,3 +129,6 @@ Historischer Abgleich 24.12.: Andre erinnerte sich an den bereits besprochenen f
 
 ## 24.12.2026 17:44 MEZ – Sprachentwicklung
 - [x] Nutzer hat Einzelimages für DE/EN/IT/RU ausdrücklich gewählt (vorherige Laufzeit-Sprachwahl überholt). Gleiche universelle Funktionen, regionale Einstellungen unabhängig vom Sprach-Build, weltweites Wetter. Vollständige README-Sprachleiste gewünscht. Sprachentwicklung darf auf Development beginnen; JS8 #184 reale Gerätetests bleiben offen. [Plan und Arbeitspakete](LOCALIZATION_PLAN.md). Main bleibt unverändert.
+
+## 30.12.2026 – FoxClover 2.2.4 Ideenvergleich
+- [x] Nutzer interessiert sich für Layout und fehlende praktische RX-Funktionen; [priorisierter Vergleich](FOXCLOVER_FEATURE_REVIEW_2026-12-30.md) mit Codeabgleich dokumentiert. Ideen offen; kein Port und keine Firmwareänderung.
