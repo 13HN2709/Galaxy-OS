@@ -46,6 +46,9 @@ public:
   }
 
   bool locked() const { return lockHold > 0; }      // A tone pair stands out of the noise
+  // Read-only observation of the last spectral search: weaker candidate tone power / estimated noise power.
+  // Does not participate in lock, slicing or character decisions; caller holds its existing demodulator lock.
+  float toneContrast() const { return toneContrast_; }
   float lowHz() const { return low; }
   float markHz() const { return reverse ? low : low + shift; }
   float spaceHz() const { return reverse ? low + shift : low; }
@@ -77,6 +80,7 @@ private:
   float low;
   uint32_t n;
   int lockHold;                       // Samples the lock still holds
+  float toneContrast_=0.0f;          // Display telemetry only
   int bitLen = BIT;
   float startLow = 2125;
   int shift = DEFAULT_SHIFT_HZ;

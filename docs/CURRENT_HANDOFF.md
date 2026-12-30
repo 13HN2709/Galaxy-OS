@@ -1028,3 +1028,9 @@ Die verbindliche, konsolidierte Arbeitsübergabe liegt in `docs/NEXT_SESSION_HAN
 - [x] Rocky DX #4 verifiziert grün: 12 Frequenzfälle, alle Pflicht-Hosttests, RDS UTC 293 Checks, vier Sprach-BINs und SHA256SUMS; Tag galaxy-os-13hn2709-build-4 auf 303b0de. Keine Geräteprüfung.
 - [x] Danach Nutzer meldet auf #2 normale Layouts 2 s verzögerte tatsächliche Abstimmung, Physics direkt. Vorhandene 80-ms-Live-Abstimmung normalisiert auf alle normalen Radio-Layouts; Physics/Decoder-Vorschauen unverändert. [Details](ENCODER_TUNE_CADENCE.md).
 - [ ] Automatische CI und echter Gerätetest ausstehend; Main bleibt e2b67a.
+
+
+## 30.12.2026 – NAVTEX-Empfangsampel
+- [x] Echter Versuch am Mini: 489 kHz USB, SIGNAL SITOR-B, TXT 000; keine Dekodierung bestätigt. Binärbalken und falsche kHz-Formatierung im Code identifiziert. Nutzer fordert relative Empfangsqualität und Ampel, FT8/FT4 ausgenommen.
+- [x] [NAVTEX-Qualitätsanzeige und Audit der übrigen Decoder](NAVTEX_RECEPTION_QUALITY.md) implementiert/dokumentiert. Reine Beobachtung vorhandener FFT-Kandidaten/Rauschschätzung, relativer Q-Balken plus rot/gelb/grün für tatsächlichen Lock/Sync, Block-Frische und korrekte kHz-Anzeige. Demodulator-, Audio-/ADC-/Tuner-/Decoder-Entscheidung unverändert; übrige Layouts/Decoder inklusive RTTY-UI und FT8/FT4 unverändert. Host-Test in automatisch ausgelöster CI vorbereitet, nicht manuell ausgeführt.
+- [ ] Vier Sprach-BINs/CI und Gerätetest; Nutzer wünscht CW als nächsten Schwerpunkt (Tonlage, falsche einzelne E). Weitere Modi nach Audit getrennt prüfen. Main unverändert.

@@ -140,3 +140,8 @@ Historischer Abgleich 24.12.: Andre erinnerte sich an den bereits besprochenen f
 
 - [x] Rocky DX #4 CI grün (vier Sprach-BINs, Prüfsummen); realer Layouttest offen.
 - [x] [Direkte normale Encoder-Abstimmung](ENCODER_TUNE_CADENCE.md) nach Nutzerbericht über 2-s-Wartezeit umgesetzt; automatische CI und Gerätetest offen.
+
+
+## 30.12.2026 – Empfangsqualität / Ampel je Decoder
+- [x] NAVTEX neue relative Q-Anzeige, Rot/Gelb/Grün und korrekte Frequenzeinheit auf Dev; [Befund und Audit sämtlicher anderer Modi](NAVTEX_RECEPTION_QUALITY.md). Kein kalibriertes HF-SNR, keine Änderung der Decoder-Entscheidungen.
+- [ ] CI und echter NAVTEX-Textempfang offen. CW-Tonlagen/Morse-Empfangshilfe ausdrücklich nächster Nutzerwunsch; RTTY und Olivia/Contestia danach. FT8 und FT4 nicht ändern.

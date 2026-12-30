@@ -29,7 +29,7 @@ template<class Canvas> void fitHeaderText(Canvas& c,const char* text,int x,int y
 template<class Canvas> void drawHeader(Canvas& c,const NavtexSession::View& v){
   constexpr uint16_t bg=0x0000,cyan=0x07FF;
   char frequency[24],counter[16],top[32],bottom[64];
-  snprintf(frequency,sizeof(frequency),"%lu.%03lu",static_cast<unsigned long>(v.frequency/1000),static_cast<unsigned long>(v.frequency%1000));
+  snprintf(frequency,sizeof(frequency),"%lu",static_cast<unsigned long>(v.frequency)); // v.frequency is already kHz.
   c.setTextColor(0xFFFF,bg);c.setTextDatum(TL_DATUM);
   const int fw=c.drawString(frequency,8,5,&lgfx::fonts::Orbitron_Light_24);
   c.setTextColor(cyan,bg);c.setFont(&lgfx::fonts::Font0);c.setTextDatum(TL_DATUM);
@@ -40,7 +40,8 @@ template<class Canvas> void drawHeader(Canvas& c,const NavtexSession::View& v){
   if(311-c.textWidth(counter)-left<46)c.setFont(&lgfx::fonts::Font0);
   const int counterLeft=311-c.textWidth(counter);
   c.setTextDatum(TR_DATUM);c.drawString(counter,311,1);
-  const char* state=v.synced?GalaxyLocale::ProgramText::NavSyncShort:v.signal?GalaxyLocale::ProgramText::NavSignalShort:"";
+  const auto reception=NavtexQuality::reception(v.qualityFresh,v.signal,v.synced);
+  const char* state=reception==NavtexQuality::Reception::Synchronized?GalaxyLocale::ProgramText::NavSyncShort:reception==NavtexQuality::Reception::TonePair?GalaxyLocale::ProgramText::NavSignalShort:"";
   if(v.header.station){
     snprintf(top,sizeof(top),"%sSTN %c",state,v.header.station);
     snprintf(bottom,sizeof(bottom),"%c%02u %s",v.header.type,static_cast<unsigned>(v.header.serial),localizedType(v.header.type));
@@ -49,6 +50,23 @@ template<class Canvas> void drawHeader(Canvas& c,const NavtexSession::View& v){
   }
   fitHeaderText(c,top,left,1,counterLeft-left-6);
   fitHeaderText(c,bottom,left,17,311-left);
+}
+// Same 34..45px meter row, with a separate reception LED and relative Q reading.
+template<class Canvas> void drawQuality(Canvas& c,const NavtexSession::View& v){
+  constexpr uint16_t bg=0x0000,blue=0x001F,cyan=0x07FF;
+  const auto reception=NavtexQuality::reception(v.qualityFresh,v.signal,v.synced);
+  c.fillRect(8,34,304,12,bg);
+  c.drawRect(8,34,14,12,blue);
+  c.fillRect(10,36,10,8,NavtexQuality::color(reception));
+  c.drawRect(26,34,232,12,blue);
+  c.fillRect(27,35,NavtexQuality::kMeterInnerWidth,10,0x2104);
+  const int width=NavtexQuality::filledPixels(v.qualityFresh?v.quality:0);
+  if(width)c.fillRect(27,35,width,10,cyan);
+  char q[12];
+  if(v.qualityFresh)snprintf(q,sizeof(q),"Q %u%%",static_cast<unsigned>(v.quality));
+  else snprintf(q,sizeof(q),"Q --");
+  c.setTextColor(cyan,bg);c.setFont(&lgfx::fonts::Font0);c.setTextDatum(TR_DATUM);
+  c.drawString(q,311,35);
 }
 template<class Canvas> void draw(Canvas& c,const NavtexSession::View& v){
   using namespace NavtexSession;
@@ -59,8 +77,9 @@ template<class Canvas> void draw(Canvas& c,const NavtexSession::View& v){
     c.setTextColor(0xFFFF);GalaxyLocale::Font::drawFit(c,v.stage==Stage::Error?GalaxyLocale::DecoderText::error(v.error):v.stage==Stage::Starting?GalaxyLocale::DecoderText::WaitAudioWifi:GalaxyLocale::DecoderText::RestoreReceiver,160,78,288,&lgfx::fonts::Font2);
     c.setTextColor(0x07FF);GalaxyLocale::Font::drawFit(c,v.stage==Stage::Error?GalaxyLocale::DecoderText::RetryClose:GalaxyLocale::DecoderText::LongExit,160,144,288,&lgfx::fonts::Font2);return;
   }
-  CwPageLayout::draw(c,v.frequency,"",v.text,GalaxyLocale::DecoderText::WaitNav,v.signal?500:0,500,nullptr,true,false);
+  CwPageLayout::draw(c,v.frequency,"",v.text,GalaxyLocale::DecoderText::WaitNav,0,500,nullptr,true,false);
   drawHeader(c,v);
+  drawQuality(c,v);
   c.setTextDatum(MC_DATUM);c.setTextColor(0x07FF);c.setFont(&lgfx::fonts::Font2);GalaxyLocale::Font::drawFit(c,GalaxyLocale::DecoderText::ActionsExit,160,162,304,&lgfx::fonts::Font2);
   if(!v.actions)return;
   if(v.presets){

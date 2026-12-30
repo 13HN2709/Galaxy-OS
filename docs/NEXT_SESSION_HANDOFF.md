@@ -1316,3 +1316,6 @@ Keine Decoderänderungen. ATS Mini Dev bleibt read-only. Keine Actions, Builds, 
 - [ ] Automatische CI und reale Anzeige prüfen. Main nur nach ausdrücklich neuer Freigabe. Keine manuelle Actions, Builds, Flash oder Hardwaretests.
 
 - [x] Rocky DX #4 verifiziert grün. Anschließend normaler Encoder-Abstimmpfad auf 80-ms-Mindestintervall angepasst, Physics/Decoder-Vorschau unverändert; [Details](ENCODER_TUNE_CADENCE.md). Neuer automatischer CI-Stand ausstehend.
+
+
+- [x] NAVTEX real kein gültiger Text auf 489 kHz USB trotz erkannter Tonpaar-Suche; relativer Q-Balken und Empfangsampel auf Dev vorbereitet, [Dokumentation](NAVTEX_RECEPTION_QUALITY.md). Link zu Tests und Audit aller übrigen Modi; CW-Tonlagen als nächster Schwerpunkt. Main/v1.2 unverändert, keine manuellen Tests.

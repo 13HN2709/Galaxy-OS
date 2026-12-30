@@ -9,7 +9,8 @@ enum class Stage:uint8_t{Idle,Starting,Active,Closing,Error};
 struct View {
   Stage stage=Stage::Idle;
   bool actions=false,editing=false,presets=false,signal=false,synced=false,busy=false,mf=false,previewed=false;
-  uint8_t action=0,preset=0,volume=0;
+  uint8_t action=0,preset=0,volume=0,quality=0;
+  bool qualityFresh=false;
   uint32_t frequency=0;
   navtex::Header header{};
   const char* text="";
@@ -40,7 +41,7 @@ public:
     action_=preset_=0;kind_=ApplyKind::None;return true;
   }
   View view(const RadioCore& radio,const NavtexService& service)const{
-    View v;v.stage=stage_;v.actions=actions_;v.editing=editing_;v.presets=presets_;v.signal=service.signal();v.synced=service.synced();
+    View v;v.stage=stage_;v.actions=actions_;v.editing=editing_;v.presets=presets_;v.signal=service.signal();v.synced=service.synced();v.quality=service.quality();v.qualityFresh=service.qualityFresh();
     v.busy=kind_!=ApplyKind::None||previewPending_;v.mf=mf_;v.previewed=previewActive_;v.action=action_;v.preset=preset_;
     v.frequency=radio.snapshot().frequencyKHz;v.volume=radio.volume();v.header=service.header();v.text=service.text();v.error=error_;
     return v;

@@ -24,6 +24,7 @@ bool NavtexService::enter(bool wifiOff,bool remoteWifi){
   b.demodulator.reset();
   b.decoder.ctx=this;b.decoder.onChar=onChar;b.decoder.reset();
   text_[0]=0;header_={};signal_=synced_=inverted_=false;lastUiMs_=0;
+  quality_=0;qualityFresh_=false;qualityFreshness_.reset(b.telemetryBlocks);
   pinMode(11,INPUT);active_.store(true);running_.store(true);
   if(xTaskCreatePinnedToCore(taskEntry,"navtex-6k-capture",4096,this,3,nullptr,0)!=pdPASS){
     active_.store(false);running_.store(false);release();return false;
@@ -68,7 +69,7 @@ void NavtexService::onChar(void* c,char value){
 }
 void NavtexService::consume(const int16_t* samples,size_t count){
   if(!active()||!lock_||xSemaphoreTake(lock_,0)!=pdTRUE)return;
-  buffers_->demodulator.process(samples,count);xSemaphoreGive(lock_);
+  buffers_->demodulator.process(samples,count);++buffers_->telemetryBlocks;xSemaphoreGive(lock_);
 }
 void NavtexService::clearText(){
   if(!active()||!lock_||xSemaphoreTake(lock_,pdMS_TO_TICKS(20))!=pdTRUE)return;
@@ -77,11 +78,17 @@ void NavtexService::clearText(){
 void NavtexService::resetDecoder(){
   if(!active()||!lock_||xSemaphoreTake(lock_,pdMS_TO_TICKS(20))!=pdTRUE)return;
   buffers_->demodulator.reset();buffers_->decoder.reset();buffers_->text[0]=text_[0]=0;
-  header_={};signal_=synced_=inverted_=false;xSemaphoreGive(lock_);
+  header_={};signal_=synced_=inverted_=false;
+  quality_=0;qualityFresh_=false;qualityFreshness_.reset(buffers_->telemetryBlocks);xSemaphoreGive(lock_);
 }
 void NavtexService::update(uint32_t now){
-  if(!active()||!lock_||now-lastUiMs_<100||xSemaphoreTake(lock_,0)!=pdTRUE)return;
+  if(!active()||!lock_||now-lastUiMs_<100)return;
+  if(xSemaphoreTake(lock_,0)!=pdTRUE){
+    qualityFresh_=qualityFreshness_.valid(now);if(!qualityFresh_)quality_=0;return;
+  }
   lastUiMs_=now;memcpy(text_,buffers_->text,sizeof(text_));
   signal_=buffers_->demodulator.locked();synced_=buffers_->decoder.synced();inverted_=buffers_->decoder.inverted();header_=buffers_->decoder.header();
+  qualityFresh_=qualityFreshness_.observe(buffers_->telemetryBlocks,now);
+  quality_=qualityFresh_?NavtexQuality::percent(buffers_->demodulator.toneContrast()):0;
   xSemaphoreGive(lock_);
 }

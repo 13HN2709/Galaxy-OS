@@ -60,6 +60,7 @@ void Decoder::reset()
   setTones(startLow);
   n = 0;
   lockHold = 0;
+  toneContrast_ = 0.0f;
   last = true;
   timer = 0;
   bit = -1;
@@ -106,6 +107,8 @@ void Decoder::searchTones()
   float noise = sorted[count / 3] + 1.0f;
 
   float a = at(bestHz), b = at(bestHz + shift);
+  // Observe the existing candidate and noise estimate even before lock; never feed this into decisions.
+  toneContrast_ = std::min(a, b) / noise;
   if (sqrtf(a * b) < 6.0f * noise || a < 3.0f * noise || b < 3.0f * noise) return;
 
   float cur = at(low) * at(low + shift);

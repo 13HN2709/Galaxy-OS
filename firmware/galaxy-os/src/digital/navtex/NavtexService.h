@@ -4,6 +4,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include "NavtexDecoder.h"
+#include "NavtexQuality.h"
 #include "../rtty/RttyDecoder.h"
 
 class NavtexService {
@@ -19,6 +20,8 @@ public:
   bool signal()const{return signal_;}
   bool synced()const{return synced_;}
   bool inverted()const{return inverted_;}
+  uint8_t quality()const{return quality_;}
+  bool qualityFresh()const{return qualityFresh_;}
   navtex::Header header()const{return header_;}
   const char* text()const{return text_;}
 private:
@@ -28,6 +31,7 @@ private:
     rtty::Decoder demodulator;
     navtex::Decoder decoder;
     char text[kText+1]{};
+    uint32_t telemetryBlocks=0;
   };
   static void taskEntry(void*);
   static void onSoft(void*,float);
@@ -39,6 +43,9 @@ private:
   SemaphoreHandle_t lock_=nullptr;
   std::atomic<bool> active_{false},running_{false};
   bool signal_=false,synced_=false,inverted_=false;
+  bool qualityFresh_=false;
+  uint8_t quality_=0;
+  NavtexQuality::Freshness qualityFreshness_{};
   navtex::Header header_{};
   char text_[kText+1]{};
   uint32_t lastUiMs_=0;
