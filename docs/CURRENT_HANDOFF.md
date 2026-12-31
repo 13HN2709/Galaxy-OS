@@ -1068,3 +1068,5 @@ Die verbindliche, konsolidierte Arbeitsübergabe liegt in `docs/NEXT_SESSION_HAN
 ## 31.12.2026 – NAVTEX-Live-Erfolg
 - [x] André empfängt um 22:51 MEZ auf dem Mini 489 kHz USB / SITOR-B 100 Bd echten deutschen nautischen Klartext: TXT 100→212, Q 100→97 %. Einzelfehler, LED laut Nutzer dauerhaft gelb während der Beobachtung; Live-Empfang bestätigt, vollständige fehlerfreie Nachricht nicht nachgewiesen. [Befund und Bedeutung der Ampel](NAVTEX_RECEPTION_QUALITY.md).
 - [ ] Weitere Qualitätsprüfung nur gezielt nach Bedarf; keine Decoder-/DSP-Änderung, keine manuelle CI oder Flash. Main unverändert.
+
+- [x] Folgefoto 22:53:39 zeigt SYNC SITOR-B, TXT357, Q100%; 22:54:24 TXT512 mit verständlichem Seewettertext. Nutzer bestätigte um 22:54:51 gelungenen Live-Empfang trotz beeinträchtigtem Signal. NAVTEX-Grundfunktion abgehakt. Neue Idee: TXT-Log für über die letzten 512 Zeichen hinaus empfangene Meldungen; vor Umsetzung nichtblockierendes Capture/Storage-Konzept, keine DSP-Eingriffe. Siehe NAVTEX_RECEPTION_QUALITY.md.
