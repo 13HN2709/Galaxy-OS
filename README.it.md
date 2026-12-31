@@ -121,7 +121,7 @@ Molti segnali radio interessanti non sono voce, ma toni che trasportano messaggi
 | **FT8 ORIGINAL** | Brevi messaggi FT8 radioamatoriali ricevuti |
 | **FT8 FFT** | Secondo decoder FT8 con vista FFT e presentazione propria |
 | **FT4** | Modo digitale più veloce con sincronizzazione temporale |
-| **NAVTEX** | Messaggi marittimi e avvisi di navigazione |
+| **NAVTEX** | Messaggi marittimi e avvisi di navigazione ✅ Testato dal vivo su ATS Mini (31/12/2026, 489 kHz USB / SITOR-B 100 Bd); testo leggibile e SYNC. Salvataggio TXT in programma. |
 | **WEFAX** | Righe delle immagini meteo fax ricevute via radio |
 | **JS8 CALL – NORMAL (sviluppo)** | Messaggi digitali, nominativi e heartbeat; finestre di 15 secondi |
 | **JS8 CALL – SLOW (sviluppo)** | Stessi tipi di messaggi; 30 secondi per segnali più deboli |

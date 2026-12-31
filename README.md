@@ -121,7 +121,7 @@ Viele interessante Funksignale bestehen nicht aus Sprache, sondern aus Tönen, d
 | **FT8 ORIGINAL** | Empfangene FT8-Kurzmeldungen aus dem Amateurfunk |
 | **FT8 FFT** | Zweiter FT8-Decoder mit FFT-Ansicht und eigener Darstellung |
 | **FT4** | Schnellere digitale Betriebsart mit zeitbasierter Synchronisation |
-| **NAVTEX** | Seefunk-Nachrichten und nautische Warnmeldungen |
+| **NAVTEX** | Seefunk-Nachrichten und nautische Warnmeldungen ✅ Am ATS Mini live getestet (31.12.2026, 489 kHz USB / SITOR-B 100 Bd); verständlicher Klartext und SYNC. TXT-Log geplant. |
 | **WEFAX** | Wetterfax-Bildzeilen aus empfangenen Funksignalen |
 | **JS8 CALL – NORMAL (Development)** | Digitale Textmeldungen, Rufzeichen und Heartbeats, 15-Sekunden-Zeitfenster |
 | **JS8 CALL – SLOW (Development)** | Gleiche Meldungsarten, 30 Sekunden für schwächere Signale |
